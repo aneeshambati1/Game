@@ -160,9 +160,17 @@ export function WebRoundView({ site, phase, onContentVisible }: WebRoundViewProp
           <div className="font-display text-6xl font-black tabular-nums text-[#FFD400]" aria-live="off">{secondsLeft}</div>
           <p className="font-mono text-xs tracking-widest text-[#EDE6D6]">SECONDS LEFT</p>
           <p className="max-w-[300px] font-mono text-[10px] leading-relaxed text-[#A49E90]">
-            Your other tab is open. Return here to watch the countdown. At 0:00 the game will try to close only the tab it opened.
+            Your other tab is open. You can answer whenever you are ready; there is no need to wait for the inspection clock to reach zero.
           </p>
-          <p className="font-mono text-[9px] text-[#777366]">Do not use the browser Back button to return.</p>
+          <button
+            type="button"
+            onClick={finishInspection}
+            disabled={phase !== 'ready'}
+            className="min-h-12 w-full border-2 border-[#FFD400] bg-[#FFD400] px-4 py-3 font-display text-sm font-extrabold tracking-[0.1em] text-[#0E0F0C] disabled:opacity-50"
+          >
+            I'M READY — SHOW ANSWERS NOW
+          </button>
+          <p className="font-mono text-[9px] text-[#777366]">The inspection also ends automatically when the countdown reaches zero.</p>
         </div>
       )}
 
