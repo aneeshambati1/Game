@@ -66,7 +66,7 @@ export interface CommunityRoundItem {
   id: string;
   ownerId: string;
   authorName: string;
-  kind: 'photo' | 'website' | 'wikipedia' | 'text';
+  kind: 'photo' | 'website' | 'wikipedia';
   title: string;
   content: string;
   sourceUrl: string;
