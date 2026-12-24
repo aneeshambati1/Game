@@ -114,21 +114,25 @@ export function CommunityRoundView({
         phase === 'stamped' ? 'cursor-pointer animate-desk-shake' : ''
       }`}
     >
-      {/* Header strip — author hidden pre-answer to avoid bias */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#2A2D24] bg-[#0E0F0C] px-3.5 py-2 font-mono text-[10px] tracking-[0.08em] text-[#A49E90]">
+      {/* Public submitter attribution: this is the account that shared the item, not necessarily its photographer. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-[#2A2D24] bg-[#0E0F0C] px-3.5 py-2 font-mono text-[10px] tracking-[0.08em] text-[#A49E90]">
         <span className="flex min-w-0 items-center gap-1.5 font-semibold text-[#FFD400]">
           <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{label}</span>
         </span>
-        <span className="shrink-0 truncate">
-          {phase === 'stamped' ? `by ${submission.authorName}` : 'PLAYER SUBMISSION'}
+        <span
+          className="min-w-0 max-w-full truncate text-right"
+          title={submission.authorName || 'Community member'}
+        >
+          <span className="text-[#777366]">SUBMITTED BY </span>
+          <strong className="font-bold text-[#EDE6D6]">{submission.authorName?.trim() || 'Community member'}</strong>
         </span>
       </div>
 
       {/* Body */}
       <div className="relative p-3.5 sm:p-4">
         {needsImage && (
-          <div className="relative mx-auto aspect-[4/3] max-h-[260px] w-full overflow-hidden bg-[#0E0F0C]">
+          <div className="relative mx-auto aspect-square w-full overflow-hidden bg-[#0E0F0C]">
             {imgSrc ? (
               <img
                 ref={imgRef}
@@ -149,7 +153,7 @@ export function CommunityRoundView({
                     onBrokenRef.current();
                   }
                 }}
-                className={`h-full w-full object-cover transition-opacity duration-150 ${
+                className={`h-full w-full object-contain transition-opacity duration-150 ${
                   imgReady ? 'opacity-100' : 'opacity-0'
                 }`}
               />
