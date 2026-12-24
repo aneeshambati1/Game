@@ -9,6 +9,7 @@ import { collectFromCommonCatalog } from './collect-commoncatalog';
 import { collectFromMonet, type MonetFolder } from './collect-monet';
 import { collectFromOpenverse } from './collect-openverse';
 import { collectFromWikimedia } from './collect-wikimedia';
+import { collectFromMetMuseum } from './collect-metmuseum';
 
 function parseArg(name: string, fallback: string): string {
   const prefix = `--${name}=`;
@@ -36,7 +37,7 @@ async function main() {
   };
 
   if (source === 'all' || source === 'monet') {
-    const folders: MonetFolder[] = ['flux-klein', 'z-image'];
+    const folders: MonetFolder[] = ['flux-klein', 'flux-schnell', 'z-image'];
     if (source === 'monet') {
       // Split limit evenly across the realistic synthetic folders
       const perFolder = Math.max(1, Math.ceil(limit / folders.length));
@@ -92,6 +93,15 @@ async function main() {
     const res = await collectFromOpenverse(target, state);
     append(res.added);
     report.push({ source: 'openverse', added: res.added.length, scanned: res.scanned, rejected: res.rejected, error: res.error });
+    saveManifest(manifest);
+    saveCollectorState(state);
+  }
+
+  if (source === 'all' || source === 'metmuseum') {
+    const target = source === 'metmuseum' ? limit : Math.max(1, Math.floor(limit / 8));
+    const res = await collectFromMetMuseum(target, state);
+    append(res.added);
+    report.push({ source: 'metmuseum', added: res.added.length, scanned: res.scanned, rejected: res.rejected, error: res.error });
     saveManifest(manifest);
     saveCollectorState(state);
   }
