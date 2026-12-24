@@ -17,7 +17,7 @@ import type { User } from 'firebase/auth';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import type { CommunityRoundItem } from '../game/arenaTypes';
 
-export type SubmissionKind = 'photo' | 'website' | 'wikipedia' | 'text';
+export type SubmissionKind = 'photo' | 'website' | 'wikipedia';
 
 export interface SubmissionRecord extends CommunityRoundItem {
   status: 'public' | 'hidden';
@@ -369,14 +369,13 @@ export async function createPublicSubmission(input: CreateSubmissionInput): Prom
   if (!isValidHttpsUrl(sourceUrl) || !isValidHttpsUrl(mediaUrl)) {
     throw new Error('Links must start with https://');
   }
-  if (input.kind === 'photo' && !input.compressedMedia && !mediaUrl) {
-    throw new Error('Attach a photo file or paste an https:// image URL.');
+  if ((input.kind === 'photo' || input.kind === 'wikipedia') && !input.compressedMedia && !mediaUrl) {
+    throw new Error(input.kind === 'wikipedia'
+      ? 'Add an article image file or paste an https:// image URL.'
+      : 'Attach a photo file or paste an https:// image URL.');
   }
   if ((input.kind === 'website' || input.kind === 'wikipedia') && !sourceUrl) {
     throw new Error('Please paste an https:// reference link.');
-  }
-  if (input.kind === 'text' && content.length < 20) {
-    throw new Error('Please enter at least 20 characters of text or attach a text file.');
   }
 
   const subRef = doc(collection(db, 'submissions'));
@@ -446,7 +445,7 @@ export async function fetchPublicSubmissions(maxItems = 25): Promise<CommunityRo
         id: d.id,
         ownerId: String(data.ownerId ?? ''),
         authorName: String(data.authorName ?? 'Community'),
-        kind: (data.kind as SubmissionKind) ?? 'text',
+        kind: (data.kind as SubmissionKind) ?? 'photo',
         title: String(data.title ?? ''),
         content: String(data.content ?? ''),
         sourceUrl: String(data.sourceUrl ?? ''),
@@ -508,7 +507,7 @@ export async function fetchMySubmissions(uid: string): Promise<SubmissionRecord[
           id: d.id,
           ownerId: String(data.ownerId ?? ''),
           authorName: String(data.authorName ?? ''),
-          kind: (data.kind as SubmissionKind) ?? 'text',
+          kind: (data.kind as SubmissionKind) ?? 'photo',
           title: String(data.title ?? ''),
           content: String(data.content ?? ''),
           sourceUrl: String(data.sourceUrl ?? ''),
@@ -610,7 +609,7 @@ export async function recordCommunityGuess(
         recipientId: String(s.ownerId),
         submissionId: submission.id,
         submissionTitle: String(s.title).slice(0, FIELD_LIMITS.titleMax),
-        submissionKind: (s.kind as SubmissionKind) ?? 'text',
+        submissionKind: (s.kind as SubmissionKind) ?? 'photo',
         actorUid: user.uid,
         wasCorrect,
         totalGuesses: nextTotal,
@@ -650,7 +649,7 @@ export function subscribeOwnerNotifications(
             recipientId: String(data.recipientId ?? ''),
             submissionId: String(data.submissionId ?? ''),
             submissionTitle: String(data.submissionTitle ?? ''),
-            submissionKind: (data.submissionKind as SubmissionKind) ?? 'text',
+            submissionKind: (data.submissionKind as SubmissionKind) ?? 'photo',
             actorUid: String(data.actorUid ?? ''),
             wasCorrect: Boolean(data.wasCorrect),
             totalGuesses: Number(data.totalGuesses ?? 0),

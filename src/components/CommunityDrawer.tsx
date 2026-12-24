@@ -9,7 +9,6 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  FileText,
   Globe,
   Image as ImageIcon,
   LogIn,
@@ -55,7 +54,6 @@ const KIND_TABS: Array<{ id: SubmissionKind; label: string; Icon: typeof ImageIc
   { id: 'photo', label: 'Photo', Icon: ImageIcon },
   { id: 'website', label: 'Website', Icon: Globe },
   { id: 'wikipedia', label: 'Wiki', Icon: BookOpen },
-  { id: 'text', label: 'Text/File', Icon: FileText },
 ];
 
 function formatCommunityError(err: unknown, fallback: string): string {
@@ -102,11 +100,9 @@ export function CommunityDrawer({
     mimeType: 'image/webp' | 'image/jpeg';
   } | null>(null);
   const [selectedPhotoName, setSelectedPhotoName] = useState<string | null>(null);
-  const [selectedTextName, setSelectedTextName] = useState<string | null>(null);
   const [processingFile, setProcessingFile] = useState(false);
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
-  const textInputRef = useRef<HTMLInputElement | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitFeedback, setSubmitFeedback] = useState<{
@@ -223,9 +219,7 @@ export function CommunityDrawer({
   const clearAttachedFile = () => {
     setCompressedMedia(null);
     setSelectedPhotoName(null);
-    setSelectedTextName(null);
     if (imageInputRef.current) imageInputRef.current.value = '';
-    if (textInputRef.current) textInputRef.current.value = '';
   };
 
   const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -248,23 +242,6 @@ export function CommunityDrawer({
       });
     } finally {
       setProcessingFile(false);
-    }
-  };
-
-  const handleTextFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.currentTarget.value = '';
-    if (!file) return;
-    setSubmitFeedback(null);
-    try {
-      const text = await file.text();
-      setContent(text.trim().slice(0, FIELD_LIMITS.contentMax));
-      if (!title.trim()) {
-        setTitle(file.name.replace(/\.[^.]+$/, '').slice(0, FIELD_LIMITS.titleMax));
-      }
-      setSelectedTextName(file.name);
-    } catch {
-      setSubmitFeedback({ tone: 'err', text: 'Could not read that text file.' });
     }
   };
 
@@ -718,7 +695,7 @@ export function CommunityDrawer({
               </div>
 
               {/* Photo file or URL */}
-              {kind === 'photo' && (
+              {(kind === 'photo' || kind === 'wikipedia') && (
                 <div className="space-y-2">
                   <label className="flex cursor-pointer items-center justify-center gap-2 border border-dashed border-[#4E4A40] bg-[#171914] px-3 py-3 text-[11px] text-[#EDE6D6] hover:border-[#FFD400]">
                     <Upload className="h-4 w-4 text-[#FFD400]" aria-hidden="true" />
@@ -727,7 +704,7 @@ export function CommunityDrawer({
                         ? 'Compressing image...'
                         : selectedPhotoName
                           ? `Attached: ${selectedPhotoName}`
-                          : 'Choose photo file (auto-compressed WebP)'}
+                          : kind === 'wikipedia' ? 'Attach article image (required)' : 'Choose photo file (auto-compressed WebP)'}
                     </span>
                     <input
                       ref={imageInputRef}
@@ -764,7 +741,7 @@ export function CommunityDrawer({
                         clearAttachedFile();
                       }
                     }}
-                    placeholder="...or paste an https:// image URL"
+                    placeholder={kind === "wikipedia" ? "...or paste an https:// article image URL" : "...or paste an https:// image URL"}
                     className="w-full border border-[#2A2D24] bg-[#0E0F0C] px-3 py-2 text-xs text-[#EDE6D6] placeholder:text-[#5F5B50] focus:border-[#FFD400] focus:outline-none"
                   />
                   {!compressedMedia && mediaUrl.startsWith('https://') && (
@@ -800,28 +777,11 @@ export function CommunityDrawer({
                 </div>
               )}
 
-              {/* Text file attach */}
-              {kind === 'text' && (
-                <label className="flex cursor-pointer items-center justify-center gap-2 border border-dashed border-[#4E4A40] bg-[#171914] px-3 py-2.5 text-[11px] text-[#EDE6D6] hover:border-[#FFD400]">
-                  <FileText className="h-3.5 w-3.5 text-[#FFD400]" aria-hidden="true" />
-                  <span>
-                    {selectedTextName ? `Loaded: ${selectedTextName}` : 'Attach .txt / .md file (optional)'}
-                  </span>
-                  <input
-                    ref={textInputRef}
-                    type="file"
-                    accept=".txt,.md,text/plain,text/markdown"
-                    className="sr-only"
-                    onChange={(e) => void handleTextFilePick(e)}
-                  />
-                </label>
-              )}
-
               {/* Content / excerpt */}
               <div>
                 <div className="mb-1 flex items-center justify-between text-[10px] tracking-wider text-[#A49E90]">
                   <label>
-                    {kind === 'text' ? 'TEXT / REFERENCE *' : 'CONTEXT OR EXCERPT (OPTIONAL)'}
+                    CONTEXT OR EXCERPT (OPTIONAL)
                   </label>
                   <span className="tabular-nums">
                     {content.length}/{FIELD_LIMITS.contentMax}
@@ -829,7 +789,6 @@ export function CommunityDrawer({
                 </div>
                 <textarea
                   rows={3}
-                  required={kind === 'text'}
                   maxLength={FIELD_LIMITS.contentMax}
                   value={content}
                   onChange={(e) => setContent(e.target.value)}

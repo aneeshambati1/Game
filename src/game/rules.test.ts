@@ -334,24 +334,23 @@ test('photo-room.json preserves its full balanced catalogue while the active run
   assert.deepEqual(report.warnings, []);
 });
 
-test('OFFLINE_WEB_SITES is 50/50 balanced, pre-2022 MIT for gh-* repos, valid HTTPS for live-* sites, and all fallback HTML files exist offline', () => {
+test('live website challenges are balanced, HTTPS destinations with source and authorship evidence', () => {
   const real = OFFLINE_WEB_SITES.filter((s) => !s.isAI);
   const ai = OFFLINE_WEB_SITES.filter((s) => s.isAI);
   assert.equal(real.length, ai.length);
-  assert.ok(real.length >= 8);
+  assert.equal(OFFLINE_WEB_SITES.length, 16);
+  assert.equal(ai.length, 8);
+  assert.equal(real.length, 8);
   assert.equal(new Set(OFFLINE_WEB_SITES.map((s) => s.id)).size, OFFLINE_WEB_SITES.length);
-  for (const s of OFFLINE_WEB_SITES) {
-    const filePath = path.resolve(process.cwd(), 'public', s.file.replace(/^\//, ''));
-    assert.ok(fs.existsSync(filePath), `Missing offline HTML file: ${filePath}`);
+  for (const site of OFFLINE_WEB_SITES) {
+    assert.ok(site.liveUrl.startsWith('https://'), `Missing live HTTPS URL on ${site.id}`);
+    assert.ok(site.sourceUrl.startsWith('https://'), `Missing provenance URL on ${site.id}`);
+    assert.ok(site.title.trim().length > 2, `Missing post-answer title on ${site.id}`);
+    assert.ok(site.credit.trim().length > 2, `Missing creator credit on ${site.id}`);
+    assert.ok(site.tell.trim().length > 20, `Missing post-answer explanation on ${site.id}`);
+    assert.ok(site.category.trim().length > 2, `Missing visual category on ${site.id}`);
+    assert.ok(site.license.trim().length > 2, `Missing rights metadata on ${site.id}`);
+    assert.ok([1, 2, 3].includes(site.difficulty), `Invalid difficulty on ${site.id}`);
   }
-  for (const s of real) {
-    assert.ok(s.sourceUrl?.startsWith('https://'), `Missing HTTPS sourceUrl on ${s.id}`);
-    if (s.id.startsWith('gh-')) {
-      assert.ok(s.sourceUrl?.startsWith('https://github.com/'), `Missing GitHub URL on ${s.id}`);
-      assert.equal(s.license, 'MIT');
-      assert.ok(s.lastCommitDate && s.lastCommitDate < '2022-01-01', `Last commit must be pre-2022 on ${s.id}`);
-    } else {
-      assert.ok(s.liveUrl?.startsWith('https://'), `Missing liveUrl on ${s.id}`);
-    }
-  }
+  assert.equal(OFFLINE_WEB_SITES.filter((s) => !s.liveUrl).length, 0, 'No offline-only mock sites may enter the live website round.');
 });

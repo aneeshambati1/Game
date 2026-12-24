@@ -22,6 +22,7 @@ interface ImmersiveRoundFrameProps {
   revealUrl: string | null;
   revealUrlLabel: string | null;
   revealIsAI: boolean;
+  guessEnabled?: boolean;
   onGuess: (choice: GuessChoice) => void;
   onAdvance: () => void;
   children: ReactNode;
@@ -50,6 +51,7 @@ export function ImmersiveRoundFrame({
   revealUrl,
   revealUrlLabel,
   revealIsAI,
+  guessEnabled = true,
   onGuess,
   onAdvance,
   children,
@@ -130,7 +132,7 @@ export function ImmersiveRoundFrame({
         <button
           type="button"
           data-testid="immersive-ai"
-          disabled={phase !== 'ready'}
+          disabled={phase !== 'ready' || !guessEnabled}
           onClick={() => onGuess('ai')}
           className={btnClass}
         >

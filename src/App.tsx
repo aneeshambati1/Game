@@ -7,6 +7,7 @@ import { WIKI_ARTICLES } from './data/wikiArticles';
 import { OFFLINE_WEB_SITES } from './data/offlineWebSites';
 import { VOICE_CLIPS } from './data/voiceClips';
 import { CHAT_SAMPLES } from './data/chatSamples';
+import { DEEP_IMAGE_CHALLENGES } from './data/deepImageChallenges';
 import { FORGER_RIGHT_LINES, FORGER_WRONG_LINES } from './data/forgerLines';
 import { STRINGS } from './data/strings';
 import { BlindReviewView } from './components/BlindReviewView';
@@ -73,9 +74,12 @@ import {
 
 const AVAILABLE_PHOTO_FILES = new Set(runtimeMedia.photoFiles);
 const AVAILABLE_VOICE_FILES = new Set(runtimeMedia.voiceFiles);
-const ALL_PHOTOS = (rawPhotoRoom as ReviewSourceItem[]).filter(
-  (p) => p.approved && Boolean(p.file) && AVAILABLE_PHOTO_FILES.has(p.file!),
-);
+const ALL_PHOTOS = [
+  ...(rawPhotoRoom as ReviewSourceItem[]).filter(
+    (p) => p.approved && Boolean(p.file) && AVAILABLE_PHOTO_FILES.has(p.file!),
+  ),
+  ...DEEP_IMAGE_CHALLENGES,
+];
 const REAL_PHOTOS = ALL_PHOTOS.filter((p) => !p.isAI);
 const AI_PHOTOS = ALL_PHOTOS.filter((p) => p.isAI);
 const AVAILABLE_VOICE_CLIPS = VOICE_CLIPS.filter((clip) => AVAILABLE_VOICE_FILES.has(clip.file));
@@ -173,20 +177,6 @@ export default function App() {
   const remainingSecRef = useRef<number | null>(15);
   const lastTickSecRef = useRef<number | null>(null);
 
-  // Background prefetched live chat sample (optional Gemini API route)
-  const chatPrefetchInFlightRef = useRef(false);
-  const chatQueueRef = useRef<
-    Array<{
-      id: string;
-      prompt: string;
-      messages: Array<{ sender: 'A' | 'B'; text: string; delayLabel: string }>;
-      isAI: boolean;
-      tell: string | null;
-      difficulty: 1 | 2 | 3;
-      origin: 'gemini-live';
-    }>
-  >([]);
-
   const persistDeviceHistory = useCallback((extra?: { attemptsDelta?: number; correctDelta?: number; roundsDelta?: number }) => {
     const h = deviceHistoryRef.current;
     h.seenPhotos = Array.from(usedPhotosRef.current);
@@ -228,7 +218,11 @@ export default function App() {
   const refreshCommunityPool = useCallback(async (forceRequeue = false) => {
     try {
       const hadItems = communityPoolRef.current.length > 0;
-      const items = await fetchPublicSubmissions(25);
+      const items = (await fetchPublicSubmissions(25)).filter(
+        (item) =>
+          (item.kind === 'photo' && item.hasMedia) ||
+          (item.kind === 'wikipedia' && Boolean(item.hasMedia || item.mediaUrl)),
+      );
       communityPoolRef.current = items;
       if (forceRequeue || (!hadItems && items.length > 0)) {
         upcomingQueueRef.current = [];
@@ -346,43 +340,6 @@ export default function App() {
 
 
 
-  const prefetchLiveChat = useCallback(async () => {
-    // Curated local samples remain available when the Gemini endpoint is not configured.
-    if (chatQueueRef.current.length >= 2 || chatPrefetchInFlightRef.current) return;
-    chatPrefetchInFlightRef.current = true;
-    try {
-      const response = await fetch('/api/challenge/chat', { method: 'POST' });
-      if (!response.ok) return;
-      const data = (await response.json()) as {
-        id?: string;
-        prompt?: string;
-        messages?: Array<{ sender?: string; text?: string; delayLabel?: string }>;
-        tell?: string | null;
-        difficulty?: number;
-      };
-      if (typeof data.prompt !== 'string' || !Array.isArray(data.messages) || data.messages.length < 2) return;
-      const messages = data.messages.slice(0, 4).map((message) => ({
-        sender: message.sender === 'A' ? 'A' as const : 'B' as const,
-        text: String(message.text ?? '').slice(0, 180),
-        delayLabel: String(message.delayLabel ?? '1.2s').slice(0, 16),
-      }));
-      if (messages.some((message) => !message.text)) return;
-      chatQueueRef.current.push({
-        id: String(data.id ?? ('gemini-' + Date.now())),
-        prompt: data.prompt.slice(0, 180),
-        messages,
-        isAI: true,
-        tell: typeof data.tell === 'string' ? data.tell.slice(0, 240) : null,
-        difficulty: data.difficulty === 1 || data.difficulty === 3 ? data.difficulty : 2,
-        origin: 'gemini-live',
-      });
-    } catch {
-      // An offline session, missing key, or provider outage never blocks local gameplay.
-    } finally {
-      chatPrefetchInFlightRef.current = false;
-    }
-  }, []);
-
   const preloadRoundAssets = useCallback((round: ArenaRound) => {
     if (round.mode === 'photo' && round.item.file) {
       const img = new Image();
@@ -398,8 +355,6 @@ export default function App() {
         const rightImg = new Image();
         rightImg.src = round.right.file;
       }
-    } else if (round.mode === 'web') {
-      void fetch(round.site.file).catch(() => {});
     } else if (round.mode === 'wiki') {
       const img = new Image();
       img.src = round.article.imageFile;
@@ -426,7 +381,7 @@ export default function App() {
         streak: curStreak,
         lives: curLives,
         hasLiveWikiReady: true,
-        hasLiveChatReady: chatQueueRef.current.length > 0,
+        hasLiveChatReady: true,
         hasCommunityReady: hasCommunity,
       });
 
@@ -441,11 +396,7 @@ export default function App() {
         const pick = pickUnseenFromPool(communityPoolRef.current, usedCommunityRef.current);
         if (pick.wrapped) setPoolNotice(STRINGS.poolWrappedNote('community uploads'));
         const commLimit =
-          pick.item.kind === 'website' || pick.item.kind === 'wikipedia'
-            ? 30
-            : pick.item.kind === 'text'
-              ? 20
-              : 15;
+          pick.item.kind === 'website' || pick.item.kind === 'wikipedia' ? 30 : 15;
         return {
           mode: 'community',
           roundNumber: nextRoundNum,
@@ -486,7 +437,7 @@ export default function App() {
           mode: 'web',
           roundNumber: nextRoundNum,
           site: pick.item,
-          timeLimitSec: 60,
+          timeLimitSec: 10,
         };
       }
 
@@ -502,16 +453,6 @@ export default function App() {
       }
 
       if (mode === 'chat') {
-        if (chatQueueRef.current.length > 0 && Math.random() < 0.5) {
-          const live = chatQueueRef.current.shift()!;
-          void prefetchLiveChat();
-          return {
-            mode: 'chat',
-            roundNumber: nextRoundNum,
-            chat: live,
-            timeLimitSec: 20,
-          };
-        }
         const pick = pickAdaptiveUnseen(CHAT_SAMPLES, usedChatsRef.current, targetDifficulty);
         if (pick.wrapped) setPoolNotice(STRINGS.poolWrappedNote('chats'));
         return {
@@ -531,7 +472,7 @@ export default function App() {
         timeLimitSec: 15,
       };
     },
-    [prefetchLiveChat],
+    [],
   );
 
   const ensurePreloadedQueue = useCallback(
@@ -580,11 +521,6 @@ export default function App() {
       active = false;
     };
   }, [currentRound]);
-
-  // Boot background prefetching immediately (zero spinner on Round 1)
-  useEffect(() => {
-    void prefetchLiveChat();
-  }, [prefetchLiveChat]);
 
   // Preload next 2 upcoming rounds on boot
   useEffect(() => {
@@ -643,18 +579,17 @@ export default function App() {
       } else if (nextRound.mode === 'showdown') {
         setForgerNote('Two prints. Tap the fake.');
       } else if (nextRound.mode === 'web') {
-        setForgerNote('Human or AI? Look around.');
+        setForgerNote('Open the live site. You have 60 seconds to inspect.');
       } else if (nextRound.mode === 'wiki') {
         setForgerNote('Human or AI? Look around.');
       } else if (nextRound.mode === 'chat') {
-        setForgerNote('Check the reply rhythm. Human or bot?');
+        setForgerNote('Which person is AI? Pick Person 1 or Person 2.');
       } else if (nextRound.mode === 'community') {
         setForgerNote('Community upload. Real or AI?');
       } else {
         setForgerNote(STRINGS.openingNote);
       }
-
-      void prefetchLiveChat();
+ 
     },
     [
       clearTimers,
@@ -666,7 +601,6 @@ export default function App() {
       ensurePreloadedQueue,
       streak,
       wrongStreak,
-      prefetchLiveChat,
       persistDeviceHistory,
     ],
   );
@@ -893,7 +827,7 @@ export default function App() {
 
   const handleBinaryGuess = useCallback(
     (choice: GuessChoice, isSure: boolean) => {
-      if (phase !== 'ready' || currentRound.mode === 'showdown') return;
+      if (phase !== 'ready' || currentRound.mode === 'showdown' || currentRound.mode === 'chat' || (currentRound.mode === 'web' && !contentVisible)) return;
       const guessedAI = choice === 'ai';
 
       if (currentRound.mode === 'photo') {
@@ -903,10 +837,14 @@ export default function App() {
           guessedAI === it.isAI,
           isSure,
           false,
-          formatRealPhotoFact(it),
-          null,
-          null,
-          null,
+          it.isAI
+            ? 'Fully synthetic image · SID-Set research dataset'
+            : formatRealPhotoFact(it),
+          it.source || 'https://huggingface.co/datasets/saberzl/SID_Set',
+          it.isAI ? 'View dataset label and license' : 'View original photograph and license',
+          it.isAI
+            ? 'This image is labelled fully synthetic in SID-Set (label 1). Manipulated examples were excluded.'
+            : `Original photograph by ${it.author} · ${it.license}. Check the Wikimedia Commons source page for full attribution.`,
           {
             label: `PHOTO · ITEM ${String(currentRound.roundNumber).padStart(2, '0')}`,
             stamp: it.isAI ? 'FORGED' : 'REAL',
@@ -939,7 +877,7 @@ export default function App() {
           false,
           !s.isAI ? `${s.credit} (${s.license})` : s.credit,
           s.sourceUrl,
-          s.liveUrl ? 'Open live website' : s.sourceUrl ? 'Open repository / site' : null,
+          s.sourceUrl ? 'View creator authorship evidence' : null,
           s.tell,
           {
             label: `SITE · ${s.title}`,
@@ -965,23 +903,6 @@ export default function App() {
           {
             label: `WIKI · ${a.title}`,
             stamp: a.isAI ? 'INVENTED' : 'REAL WIKI',
-            image: null,
-          },
-        );
-      } else if (currentRound.mode === 'chat') {
-        const c = currentRound.chat;
-        commitRoundResult(
-          c.isAI,
-          guessedAI === c.isAI,
-          isSure,
-          false,
-          !c.isAI ? 'Human-written texting rhythm.' : null,
-          null,
-          null,
-          c.tell,
-          {
-            label: `CHAT · "${c.prompt.slice(0, 28)}..."`,
-            stamp: c.isAI ? 'BOT REPLY' : 'HUMAN',
             image: null,
           },
         );
@@ -1018,6 +939,34 @@ export default function App() {
           },
         );
       }
+    },
+    [phase, currentRound, contentVisible, commitRoundResult],
+  );
+
+  const handleChatGuess = useCallback(
+    (personNumber: 1 | 2) => {
+      if (phase !== 'ready' || currentRound.mode !== 'chat') return;
+      const chat = currentRound.chat;
+      const selectedSender = personNumber === 1
+        ? chat.person1Sender
+        : chat.person1Sender === 'A' ? 'B' : 'A';
+      const aiPerson = chat.aiSender === chat.person1Sender ? 1 : 2;
+      const correct = selectedSender === chat.aiSender;
+      commitRoundResult(
+        true,
+        correct,
+        false,
+        false,
+        `Person ${aiPerson} was the AI participant.`,
+        chat.sourceUrl ?? null,
+        chat.sourceUrl ? 'Open conversation dataset' : null,
+        chat.tell,
+        {
+          label: `CHAT · ${chat.prompt.slice(0, 28)}`,
+          stamp: `PERSON ${aiPerson} IS AI`,
+          image: null,
+        },
+      );
     },
     [phase, currentRound, commitRoundResult],
   );
@@ -1092,9 +1041,8 @@ export default function App() {
     setSureStats({ attempts: 0, correct: 0 });
     setFoolerInfo({ label: null, stamp: null, image: null });
     roundStartRef.current = performance.now();
-    void prefetchLiveChat();
     void refreshCommunityPool();
-  }, [clearTimers, ensurePreloadedQueue, prefetchLiveChat, refreshCommunityPool, persistDeviceHistory]);
+  }, [clearTimers, ensurePreloadedQueue, refreshCommunityPool, persistDeviceHistory]);
 
   const handleBrokenImage = useCallback(() => {
     advanceToNext(null, true);
@@ -1116,7 +1064,15 @@ export default function App() {
             e.preventDefault();
             handleShowdownPick('right');
           }
-        } else {
+        } else if (currentRound.mode === 'chat') {
+          if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+            e.preventDefault();
+            handleChatGuess(1);
+          } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+            e.preventDefault();
+            handleChatGuess(2);
+          }
+        } else if (currentRound.mode !== 'web' || contentVisible) {
           if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
             e.preventDefault();
             handleBinaryGuess('ai', false);
@@ -1139,7 +1095,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawerOpen, phase, currentRound.mode, handleBinaryGuess, handleShowdownPick, advanceToNext, handleRestart]);
+  }, [drawerOpen, phase, currentRound.mode, contentVisible, handleBinaryGuess, handleChatGuess, handleShowdownPick, advanceToNext, handleRestart]);
 
   const insight = useMemo(() => buildBlindSpotInsight(runStats, sureStats), [runStats, sureStats]);
   const rankInfo = useMemo(
@@ -1285,7 +1241,7 @@ export default function App() {
                       <img
                         src={a.imageFile}
                         alt={a.title}
-                        onError={() => setWikiImgFailed(true)}
+                        onError={() => { setWikiImgFailed(true); handleBrokenImage(); }}
                         className="aspect-[16/10] w-full border border-[#eaecf0] bg-[#e9ecef] object-cover"
                       />
                       <figcaption className="mt-1.5 font-sans text-[11px] leading-snug text-[#54595d]">
@@ -1326,7 +1282,7 @@ export default function App() {
           key={`imm-web-${s.id}-${roundNumber}`}
           timerScale={timerScale}
           timerActive={contentVisible && phase === 'ready'}
-          timeLeftSec={contentVisible ? timeLeftSec : currentRound.timeLimitSec}
+          timeLeftSec={contentVisible ? timeLeftSec : null}
           phase={phase}
           outcome={outcome}
           faceMood={faceMood}
@@ -1340,6 +1296,7 @@ export default function App() {
             s.liveUrl ? 'Open live website' : s.sourceUrl ? 'Open repository / site' : null
           }
           revealIsAI={s.isAI}
+          guessEnabled={contentVisible}
           onGuess={(choice) => handleBinaryGuess(choice, false)}
           onAdvance={() => advanceToNext()}
         >
@@ -1347,9 +1304,7 @@ export default function App() {
           <WebRoundView
             site={s}
             phase={phase}
-            paused={drawerOpen}
             onContentVisible={handleContentVisible}
-            onBrokenMedia={handleBrokenImage}
           />
         </ImmersiveRoundFrame>
         {drawerNode}
@@ -1648,6 +1603,25 @@ export default function App() {
             <span>{roundIsEnding ? STRINGS.btnNextFinal : STRINGS.btnNext}</span>
             <ArrowRight className="h-5 w-5 stroke-[2.75]" aria-hidden="true" />
           </button>
+        ) : currentRound.mode === 'chat' ? (
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              disabled={phase !== 'ready'}
+              onClick={() => handleChatGuess(1)}
+              className="flex min-h-[56px] items-center justify-center border-2 border-[#EDE6D6]/75 bg-[#171914] font-display text-lg font-extrabold tracking-wide text-[#EDE6D6] transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] disabled:opacity-45"
+            >
+              PERSON 1
+            </button>
+            <button
+              type="button"
+              disabled={phase !== 'ready'}
+              onClick={() => handleChatGuess(2)}
+              className="flex min-h-[56px] items-center justify-center border-2 border-[#EDE6D6]/75 bg-[#171914] font-display text-lg font-extrabold tracking-wide text-[#EDE6D6] transition-[transform,opacity] duration-100 hover:opacity-90 active:scale-[0.97] disabled:opacity-45"
+            >
+              PERSON 2
+            </button>
+          </div>
         ) : currentRound.mode === 'showdown' ? (
           <div className="grid grid-cols-2 gap-3">
             <button
@@ -1670,16 +1644,8 @@ export default function App() {
         ) : (
           <SureButtonBar
             disabled={phase !== 'ready'}
-            aiLabel={
-              currentRound.mode === 'chat'
-                ? 'BOT'
-                : currentRound.mode === 'voice'
-                  ? 'AI VOICE'
-                  : 'AI'
-            }
-            realLabel={
-              currentRound.mode === 'chat' || currentRound.mode === 'voice' ? 'HUMAN' : 'REAL'
-            }
+            aiLabel={currentRound.mode === 'voice' ? 'AI VOICE' : 'AI'}
+            realLabel={currentRound.mode === 'voice' ? 'HUMAN' : 'REAL'}
             showHoldHint={roundNumber === 4 || roundNumber === 6}
             onGuess={handleBinaryGuess}
           />

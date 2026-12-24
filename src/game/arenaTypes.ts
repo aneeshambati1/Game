@@ -45,7 +45,7 @@ export interface WebRound {
   mode: 'web';
   roundNumber: number;
   site: OfflineWebSiteEntry;
-  timeLimitSec: 60;
+  timeLimitSec: 10;
 }
 
 export interface WikiRound {
@@ -66,7 +66,7 @@ export interface CommunityRoundItem {
   id: string;
   ownerId: string;
   authorName: string;
-  kind: 'photo' | 'website' | 'wikipedia' | 'text';
+  kind: 'photo' | 'website' | 'wikipedia';
   title: string;
   content: string;
   sourceUrl: string;
