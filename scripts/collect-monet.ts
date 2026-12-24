@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import {
   checkLicense,
   inferSubjectTag,
@@ -268,6 +270,11 @@ export async function collectFromMonet(
           cursor.shardIndex = sIdx;
           cursor.entryIndex = entryCounter;
 
+          const expectedSource = 'synthetic-' + folder;
+          if ((pair.json.source ?? '').trim().toLowerCase() !== expectedSource) {
+            inc(rejected, 'source_partition');
+            continue;
+          }
           const itemKey = `monet:${folder}:${pair.json.id ?? baseKey}`;
           if (seenSet.has(itemKey)) {
             inc(rejected, 'seen_before');
@@ -349,6 +356,10 @@ export async function collectFromMonet(
             sourceName,
             license,
             author: `jasperai/monet (${folder})`,
+            datasetRowId: pair.json.id ?? baseKey,
+            datasetUrl: 'https://huggingface.co/datasets/jasperai/monet',
+            assetSha256: crypto.createHash('sha256').update(fs.readFileSync(processed.outputPath)).digest('hex'),
+            sourceAssetSha256: crypto.createHash('sha256').update(pair.jpg).digest('hex'),
             approved: false,
             capturedAt: null,
             device: null,
