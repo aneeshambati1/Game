@@ -110,8 +110,8 @@ export function WebRoundView({ site, phase, onContentVisible }: WebRoundViewProp
     <section data-testid="web-site-round" className="w-full max-w-[420px] border-2 border-[#EDE6D6] bg-[#141612] shadow-[0_18px_40px_rgba(0,0,0,0.68)]">
       <div className="border-b border-[#2A2D24] bg-[#0E0F0C] px-4 py-3 text-center">
         <p className="font-mono text-[9px] tracking-[0.18em] text-[#A49E90]">LIVE WEBSITE FIELD TEST</p>
-        <h2 className="mt-1 font-display text-xl font-extrabold text-[#EDE6D6]">{site.title}</h2>
-        <p className="mt-1 font-mono text-[10px] text-[#A49E90]">Inspect the real website. No screenshot or offline copy.</p>
+        <h2 className="mt-1 font-display text-xl font-extrabold text-[#EDE6D6]">LIVE WEBSITE CHALLENGE</h2>
+        <p className="mt-1 font-mono text-[10px] text-[#A49E90]">Inspect a live page. Its identity and source are hidden until your guess.</p>
       </div>
 
       {stage === 'intro' && (
