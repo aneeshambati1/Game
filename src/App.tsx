@@ -499,11 +499,7 @@ export default function App() {
         const pick = pickUnseenFromPool(communityPoolRef.current, usedCommunityRef.current);
         if (pick.wrapped) setPoolNotice(STRINGS.poolWrappedNote('community uploads'));
         const commLimit =
-          pick.item.kind === 'website' || pick.item.kind === 'wikipedia'
-            ? 30
-            : pick.item.kind === 'text'
-              ? 20
-              : 15;
+          pick.item.kind === 'website' || pick.item.kind === 'wikipedia' ? 30 : 15;
         return {
           mode: 'community',
           roundNumber: nextRoundNum,
