@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import {
   checkLicense,
   extractYear,
@@ -89,7 +91,7 @@ export async function collectFromCommonCatalog(
       scanned++;
       state.commoncatalog.offset = offset + i + 1;
 
-      const sourceUrl = row.pageurl || '';
+      const sourceUrl = (row.pageurl || '').replace(/^http:\/\//i, 'https://');
       const imgUrl = row.jpg?.src || '';
       if (!imgUrl || !sourceUrl) {
         inc(rejected, 'missing_url');
@@ -168,6 +170,10 @@ export async function collectFromCommonCatalog(
         sourceName: 'commoncatalog-cc-by',
         license,
         author,
+        datasetRowId: String(rows[i].row_idx),
+        datasetUrl: 'https://huggingface.co/datasets/common-canvas/commoncatalog-cc-by',
+        assetSha256: crypto.createHash('sha256').update(fs.readFileSync(processed.outputPath)).digest('hex'),
+        sourceAssetSha256: crypto.createHash('sha256').update(imgBuf).digest('hex'),
         approved: false,
         capturedAt: String(year),
         device,
