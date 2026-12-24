@@ -3,12 +3,16 @@ export interface ReviewSourceItem {
   file: string;
   isAI: boolean;
   subject: string | null;
-  difficulty: 1 | 2 | 3;
+  difficulty: 1 | 2 | 3 | 4 | 5;
   clue: string | null;
   source: string;
   sourceName: string;
   license: string;
   author: string;
+  datasetRowId?: string | null;
+  datasetUrl?: string;
+  assetSha256?: string;
+  sourceAssetSha256?: string;
   approved: boolean;
   capturedAt: string | null;
   device: string | null;
@@ -21,10 +25,25 @@ export interface ReviewSourceItem {
 }
 
 export type ReviewDecision =
-  | { status: 'approved'; difficulty: 1 | 2 | 3 }
+  | { status: 'approved'; difficulty: 1 | 2 | 3 | 4 | 5; perceivedLook?: 'seems-ai' | 'seems-real' }
   | { status: 'dropped' };
 
 export type ReviewMap = Record<string, ReviewDecision>;
+
+export function buildPlayablePhotoPool<T extends { id: string; approved: boolean; difficulty: 1 | 2 | 3 | 4 | 5 }>(
+  items: readonly T[],
+  decisions: ReviewMap,
+): Array<T & { perceivedLook?: 'seems-ai' | 'seems-real' }> {
+  return items.flatMap((item) => {
+    const decision = decisions[item.id];
+    if (decision?.status === 'dropped') return [];
+    if (decision?.status === 'approved') {
+      return [{ ...item, approved: true, difficulty: decision.difficulty, perceivedLook: decision.perceivedLook }];
+    }
+    return item.approved ? [item] : [];
+  });
+}
+
 
 export interface SideBalanceStats {
   total: number;
