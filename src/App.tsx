@@ -840,7 +840,6 @@ export default function App() {
           it.isAI
             ? 'Fully synthetic image · SID-Set research dataset'
             : formatRealPhotoFact(it),
-          null,
           it.source || 'https://huggingface.co/datasets/saberzl/SID_Set',
           it.isAI ? 'View dataset label and license' : 'View original photograph and license',
           it.isAI
@@ -1644,17 +1643,9 @@ export default function App() {
           </div>
         ) : (
           <SureButtonBar
-            disabled={phase !== 'ready' || (currentRound.mode === 'web' && !contentVisible)}
-            aiLabel={
-              currentRound.mode === 'chat'
-                ? 'BOT'
-                : currentRound.mode === 'voice'
-                  ? 'AI VOICE'
-                  : 'AI'
-            }
-            realLabel={
-              currentRound.mode === 'chat' || currentRound.mode === 'voice' ? 'HUMAN' : 'REAL'
-            }
+            disabled={phase !== 'ready'}
+            aiLabel={currentRound.mode === 'voice' ? 'AI VOICE' : 'AI'}
+            realLabel={currentRound.mode === 'voice' ? 'HUMAN' : 'REAL'}
             showHoldHint={roundNumber === 4 || roundNumber === 6}
             onGuess={handleBinaryGuess}
           />
