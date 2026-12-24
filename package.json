@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
-    "build": "vite build",
+    "build": "bun run prepare:runtime && vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "prepare:runtime": "bun run scripts/generate-runtime-media.ts",
+    "test": "bun test"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

@@ -1,0 +1,8 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-beattheforger-e4190d18-3e64-47cd-8ffd-50494b2ee259",
+      "rules": "firestore.rules"
+    }
+  ]
+}
