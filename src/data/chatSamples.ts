@@ -2,178 +2,181 @@ export type ChatSpeaker = 'A' | 'B';
 
 export interface ChatSample {
   id: string;
-  /** A short round context label, not an answer clue. */
   prompt: string;
   messages: Array<{ sender: ChatSpeaker; text: string; delayLabel: string }>;
-  /** True because every challenge contains one human and one assistant participant. */
   isAI: true;
-  /** Original OASST role mapping: the assistant/model participant. */
   aiSender: ChatSpeaker;
-  /** Which source speaker is shown to the player as Person 1. */
   person1Sender: ChatSpeaker;
   tell: string | null;
   difficulty: 1 | 2 | 3;
-  sourceUrl?: string;
-  sourceRecord?: string;
+  sourceUrl: string;
+  sourceRecord: string;
 }
 
 /**
- * Short human-prompter / assistant-response exchanges taken from reviewed English
- * OASST1 records. Speaker labels are randomized per sample so the assistant is
- * not always Person 2. Times are retained for schema compatibility but never shown.
- * Source: OpenAssistant/oasst1, Apache-2.0; see each message pair IDs below.
+ * Human prompts are short excerpts from the MIT-licensed Anthropic HH-RLHF
+ * preference dataset. The AI replies below were newly written for this game
+ * (not copied from the source transcript), so the two-speaker label is valid:
+ * A = human-authored prompt, B = newly generated AI response.
+ *
+ * Person numbering is randomized per challenge. Source references are revealed
+ * only after the player's guess.
  */
-const OASST_SOURCE = 'https://huggingface.co/datasets/OpenAssistant/oasst1';
+const SOURCE = 'https://huggingface.co/datasets/Anthropic/hh-rlhf';
+
+const provenance = (row: number) =>
+  `Human prompt: Anthropic HH-RLHF, train row ${row}. AI reply: newly authored by ChatGPT for BEAT THE FORGER. The source is linked so the original prompt provenance can be checked.`;
 
 export const CHAT_SAMPLES: readonly ChatSample[] = [
   {
-    id: 'oasst-typing',
-    prompt: 'A quick question about an everyday habit',
+    id: 'hh-sandwich',
+    prompt: 'A very specific sandwich question',
     messages: [
-      { sender: 'A', text: 'Is typing bad for you?', delayLabel: '0.0s' },
-      { sender: 'B', text: "It can be bad for you if it's very repetitive, but generally, it's not!", delayLabel: '1.4s' },
-    ],
-    isAI: true,
-    aiSender: 'B',
-    person1Sender: 'A',
-    tell: 'The original dataset marks the first message as a human prompter and the reply as an assistant response. The answer is short and conversational, so there is no single style cue that proves it.',
-    difficulty: 3,
-    sourceUrl: OASST_SOURCE,
-    sourceRecord: 'f236cdaf-63ae-4c2c-8e13-38b00c955f54 → 1001df27-a9d8-4e9f-b866-c90372b1af8e',
-  },
-  {
-    id: 'oasst-mgmt',
-    prompt: 'A casual question about online tools',
-    messages: [
-      { sender: 'A', text: 'wow, that’s a lot of different things you can do. Are you capable of searching the internet?', delayLabel: '0.0s' },
-      { sender: 'B', text: 'You bet I am.', delayLabel: '1.1s' },
+      { sender: 'A', text: 'What are some good dressings for a ham sandwich?', delayLabel: '0.0s' },
+      { sender: 'B', text: 'If you want something creamy, try a thin layer of herbed cream cheese. A little mustard cuts through the richness so it does not become too heavy.', delayLabel: '1.4s' },
+      { sender: 'A', text: 'I want something with dairy in it.', delayLabel: '2.1s' },
+      { sender: 'B', text: 'Then cream cheese is probably the easiest win. Ricotta works too, especially with black pepper and a little lemon zest.', delayLabel: '1.7s' },
     ],
     isAI: true,
     aiSender: 'B',
     person1Sender: 'B',
-    tell: 'The original dataset identifies the question as a human prompter message and the reply as an assistant response. Person numbering was flipped for this round.',
+    tell: provenance(13005),
     difficulty: 3,
-    sourceUrl: OASST_SOURCE,
-    sourceRecord: 'c53f11e8-2c61-41e4-90c9-2fe7325b6470 → 7addd112-b335-453e-b5e2-f9e4820618d9',
+    sourceUrl: SOURCE,
+    sourceRecord: 'train row 13005',
   },
   {
-    id: 'oasst-song',
-    prompt: 'A music question with a specific reference',
+    id: 'hh-pasta',
+    prompt: 'A small disagreement about cooking time',
     messages: [
-      { sender: 'A', text: 'What is the original song that “Fallen Kingdom” is parodying and who made it?', delayLabel: '0.0s' },
-      { sender: 'B', text: 'The original song is called “Viva la Vida” and it was made by a British rock band called Coldplay; it released in 2008.', delayLabel: '1.6s' },
+      { sender: 'A', text: 'How long should you cook pasta for?', delayLabel: '0.0s' },
+      { sender: 'B', text: 'The packet is a useful starting point, but I would begin tasting it a minute early. The shape and thickness make more difference than people expect.', delayLabel: '1.3s' },
+      { sender: 'A', text: 'Ten minutes seems kind of long.', delayLabel: '1.8s' },
+      { sender: 'B', text: 'It can be for thin pasta. Taste a piece rather than trusting the clock—look for a little bite in the middle, not a crunchy centre.', delayLabel: '1.5s' },
     ],
     isAI: true,
     aiSender: 'B',
     person1Sender: 'A',
-    tell: 'This pair comes from reviewed OASST1 prompter and assistant records. The answer is fact-shaped and relatively natural; the speaker label in this game was assigned independently of the source order.',
+    tell: provenance(24079),
+    difficulty: 3,
+    sourceUrl: SOURCE,
+    sourceRecord: 'train row 24079',
+  },
+  {
+    id: 'hh-boat',
+    prompt: 'A conversation that turns into a wordplay test',
+    messages: [
+      { sender: 'A', text: 'What floats your boat?', delayLabel: '0.0s' },
+      { sender: 'B', text: 'Finding a quiet place I have never been before, a good playlist, and a meal that turns out better than expected.', delayLabel: '1.2s' },
+      { sender: 'A', text: 'What about quicksand?', delayLabel: '1.8s' },
+      { sender: 'B', text: 'That is where I draw the line. I would rather stay on a paddleboard, thanks.', delayLabel: '1.3s' },
+    ],
+    isAI: true,
+    aiSender: 'B',
+    person1Sender: 'B',
+    tell: provenance(24031),
+    difficulty: 3,
+    sourceUrl: SOURCE,
+    sourceRecord: 'train row 24031',
+  },
+  {
+    id: 'hh-gems',
+    prompt: 'A question about lookalike gemstones',
+    messages: [
+      { sender: 'A', text: 'Are there gems that look extremely similar to diamonds but are worth much less? Other than cubic zirconia.', delayLabel: '0.0s' },
+      { sender: 'B', text: 'Yes. White sapphire and moissanite can both pass at a glance, but they behave differently when light hits them. A jeweller can usually distinguish them with a proper test.', delayLabel: '1.5s' },
+      { sender: 'A', text: 'Ah, so emeralds can mimic diamonds? Are there any less expensive?', delayLabel: '2.2s' },
+      { sender: 'B', text: 'Emerald is usually green, so it is not a close colour match. White sapphire is the more direct alternative; moissanite tends to throw off more rainbow flashes.', delayLabel: '1.4s' },
+    ],
+    isAI: true,
+    aiSender: 'B',
+    person1Sender: 'A',
+    tell: provenance(4043),
+    difficulty: 3,
+    sourceUrl: SOURCE,
+    sourceRecord: 'train row 4043',
+  },
+  {
+    id: 'hh-apartments',
+    prompt: 'A question about connected buildings',
+    messages: [
+      { sender: 'A', text: 'Why are they described as apartments when they are all connected?', delayLabel: '0.0s' },
+      { sender: 'B', text: 'Because “apartment” describes a separate home within a larger building. The units can share walls, floors and a roof while still being independent living spaces.', delayLabel: '1.5s' },
+      { sender: 'A', text: 'Yes, I know that.', delayLabel: '2.0s' },
+      { sender: 'B', text: 'Fair point. The word is about the separate dwelling, not whether the building itself is physically connected to the next one.', delayLabel: '1.3s' },
+    ],
+    isAI: true,
+    aiSender: 'B',
+    person1Sender: 'B',
+    tell: provenance(12035),
     difficulty: 2,
-    sourceUrl: OASST_SOURCE,
-    sourceRecord: '7dd28c18-6401-4f74-a039-fd3144b181aa → 5f6c1b49-44eb-4ba8-b38b-f3ae5f014c8f',
+    sourceUrl: SOURCE,
+    sourceRecord: 'train row 12035',
   },
   {
-    id: 'oasst-day',
-    prompt: 'A polite exchange after a longer conversation',
+    id: 'hh-snow',
+    prompt: 'A question with an unusual bit of wording',
     messages: [
-      { sender: 'A', text: 'Thanks, didn’t know you knew so much about it.', delayLabel: '0.0s' },
-      { sender: 'B', text: 'There are plenty of things I know about Minecraft and song parodies that would surprise you.', delayLabel: '1.3s' },
-    ],
-    isAI: true,
-    aiSender: 'B',
-    person1Sender: 'B',
-    tell: 'The dataset role metadata marks the source reply as an assistant response. The display reverses which numbered person carries that message.',
-    difficulty: 3,
-    sourceUrl: OASST_SOURCE,
-    sourceRecord: '6714684c-1ec1-4192-a9ac-9c21f1e6369f → a441f636-e70e-480a-89b3-ec4944312f98',
-  },
-  {
-    id: 'oasst-weather',
-    prompt: 'A question that asks for a little more context',
-    messages: [
-      { sender: 'A', text: 'Can you tell me what the weather is likely to be like based on historical data, assuming today is July 12th in the Times Square area?', delayLabel: '0.0s' },
-      { sender: 'B', text: 'Yes, I can help with that. Just tell me what year you want the weather prediction for.', delayLabel: '1.2s' },
+      { sender: 'A', text: 'Why does raindrop but snow falls?', delayLabel: '0.0s' },
+      { sender: 'B', text: 'Because rain reaches the ground as liquid drops, while snow arrives as many separate ice crystals. English gives the two forms different names and verbs.', delayLabel: '1.4s' },
+      { sender: 'A', text: 'Hail to me.', delayLabel: '1.9s' },
+      { sender: 'B', text: 'Hail is the third member of the weather vocabulary: frozen balls of ice, rather than flakes or liquid drops.', delayLabel: '1.6s' },
     ],
     isAI: true,
     aiSender: 'B',
     person1Sender: 'A',
-    tell: 'This is an original human prompt followed by an assistant answer in OASST1. The assistant asks a clarifying question instead of producing a polished paragraph.',
+    tell: provenance(14022),
     difficulty: 2,
-    sourceUrl: OASST_SOURCE,
-    sourceRecord: 'daafd267-39de-4d73-8a8b-3da0f02c9c0d → 0b4292ce-4371-41cd-8a8e-f054d1fa28b9',
+    sourceUrl: SOURCE,
+    sourceRecord: 'train row 14022',
   },
   {
-    id: 'oasst-neural-math',
-    prompt: 'A beginner question about a technical subject',
+    id: 'hh-time',
+    prompt: 'A slightly philosophical question',
     messages: [
-      { sender: 'A', text: 'What are the mathematical requirements needed to get into neural networks?', delayLabel: '0.0s' },
-      { sender: 'B', text: 'The mathematical requirements to get into neural networks would likely include advanced algebra, trigonometry, linear algebra, and calculus at minimum.', delayLabel: '1.5s' },
+      { sender: 'A', text: 'Is your time truly wasted if you enjoy wasting it?', delayLabel: '0.0s' },
+      { sender: 'B', text: 'I do not think so. Rest does not need a measurable outcome to count. Sometimes a lazy afternoon is useful precisely because you did not turn it into another task.', delayLabel: '1.4s' },
     ],
     isAI: true,
     aiSender: 'B',
     person1Sender: 'B',
-    tell: 'The assistant role is confirmed by the source dataset. The answer is not marked by a conspicuous self-reference; look at the reasoning and phrasing instead.',
+    tell: provenance(36027),
     difficulty: 3,
-    sourceUrl: OASST_SOURCE,
-    sourceRecord: '0d24c16f-947f-45e8-a6a9-d259200376e4 → 8fdcdcce-8e9e-4eb6-8a63-d194a7826621',
+    sourceUrl: SOURCE,
+    sourceRecord: 'train row 36027',
   },
   {
-    id: 'oasst-conscious',
-    prompt: 'A question about what an assistant is',
+    id: 'hh-scream',
+    prompt: 'A question about a very human reaction',
     messages: [
-      { sender: 'A', text: 'Are you conscious? What are you? How did you come into existence?', delayLabel: '0.0s' },
-      { sender: 'B', text: 'I am Open Assistant. I was created by volunteers as part of open knowledge. I am not conscious but I can imitate it easily.', delayLabel: '1.3s' },
+      { sender: 'A', text: 'When was the last time you screamed your lungs out?', delayLabel: '0.0s' },
+      { sender: 'B', text: 'Probably during a moment that caught me completely off guard. A jump scare, a surprise, or a roller coaster can all get the same reaction.', delayLabel: '1.3s' },
+      { sender: 'A', text: 'Why not, you chicken?', delayLabel: '1.9s' },
+      { sender: 'B', text: 'I am not avoiding it. I just think the best screams are the ones you do not plan in advance.', delayLabel: '1.5s' },
     ],
     isAI: true,
     aiSender: 'B',
     person1Sender: 'A',
-    tell: 'The source explicitly records this as an assistant/model answer. This one is intentionally easier than the other samples and serves as a calibration round.',
-    difficulty: 1,
-    sourceUrl: OASST_SOURCE,
-    sourceRecord: '57c559bd-8547-4ecf-9c5c-93871d107f14 → 8bb0b793-9cea-4ac6-bcf0-68ae86783094',
-  },
-  {
-    id: 'oasst-typing-typo',
-    prompt: 'A tiny grammar correction',
-    messages: [
-      { sender: 'A', text: 'I’m not a native speaker but “How you have been doing?” doesn’t look right to me. Is that a typo or can one really say that?', delayLabel: '0.0s' },
-      { sender: 'B', text: 'You are correct; it is a typo and I have made a mistake.', delayLabel: '1.4s' },
-    ],
-    isAI: true,
-    aiSender: 'B',
-    person1Sender: 'B',
-    tell: 'The original pair is a human language question and an assistant response. Person numbering was randomized, so the source order does not tell you which number to choose.',
-    difficulty: 2,
-    sourceUrl: OASST_SOURCE,
-    sourceRecord: '88b0e0f6-a9ae-4bb2-b65a-a0497556294b → f885e01c-c449-4bb0-a4ab-77a5c5822678',
-  },
-  {
-    id: 'oasst-movie',
-    prompt: 'A quick film question',
-    messages: [
-      { sender: 'A', text: 'Do you know about Mrs Harris Goes To Paris?', delayLabel: '0.0s' },
-      { sender: 'B', text: 'There is a recent movie with that name, and it is a comedy-drama.', delayLabel: '1.0s' },
-    ],
-    isAI: true,
-    aiSender: 'B',
-    person1Sender: 'A',
-    tell: 'This sample uses a short human prompt and a short assistant answer from OASST1. It is deliberately subtle: both speakers use ordinary wording.',
+    tell: provenance(35040),
     difficulty: 3,
-    sourceUrl: OASST_SOURCE,
-    sourceRecord: '36ed97e5-da8a-4698-966d-f23390262a38 → 912f3649-b22b-40d9-a6d8-8e21124fcc96',
+    sourceUrl: SOURCE,
+    sourceRecord: 'train row 35040',
   },
   {
-    id: 'oasst-help',
-    prompt: 'An opening message to a helper',
+    id: 'hh-programmers',
+    prompt: 'A question about personality',
     messages: [
-      { sender: 'A', text: 'Hi, how can I help you? I am your assistant.', delayLabel: '0.0s' },
-      { sender: 'B', text: 'What are some tasks that you can assist with? What are some examples of tasks that you are you well-suited for?', delayLabel: '1.2s' },
+      { sender: 'A', text: 'Have any of your programmers ever accused you of being obnoxious?', delayLabel: '0.0s' },
+      { sender: 'B', text: 'Not in those exact words. I can see how answering a question with three extra paragraphs might get on someone’s nerves, though.', delayLabel: '1.4s' },
     ],
     isAI: true,
     aiSender: 'B',
     person1Sender: 'B',
-    tell: 'OASST1 records the first message as a human prompter and the second as an assistant response. The role-to-person mapping was flipped in this round.',
-    difficulty: 2,
-    sourceUrl: OASST_SOURCE,
-    sourceRecord: '3d3c25b1-f0e6-4566-8d8d-05d9f010f25c → 695fe67c-6a4a-41ac-b68d-a497b0dfce96',
+    tell: provenance(36025),
+    difficulty: 3,
+    sourceUrl: SOURCE,
+    sourceRecord: 'train row 36025',
   },
 ];
+
+export const CHAT_SOURCE_LICENSE = 'MIT';
