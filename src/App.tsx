@@ -1335,6 +1335,7 @@ export default function App() {
             s.liveUrl ? 'Open live website' : s.sourceUrl ? 'Open repository / site' : null
           }
           revealIsAI={s.isAI}
+          guessEnabled={contentVisible}
           onGuess={(choice) => handleBinaryGuess(choice, false)}
           onAdvance={() => advanceToNext()}
         >
