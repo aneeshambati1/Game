@@ -369,9 +369,6 @@ export function CaseFileView({
                 {shareStatus}
               </p>
             )}
-            <p className="mt-2 text-center font-mono text-[9px] text-[#777368]">
-              A game score from your answers, not a psychological test.
-            </p>
           </section>
         )}
 
