@@ -695,7 +695,7 @@ export function CommunityDrawer({
               </div>
 
               {/* Photo file or URL */}
-              {kind === 'photo' && (
+              {(kind === 'photo' || kind === 'wikipedia') && (
                 <div className="space-y-2">
                   <label className="flex cursor-pointer items-center justify-center gap-2 border border-dashed border-[#4E4A40] bg-[#171914] px-3 py-3 text-[11px] text-[#EDE6D6] hover:border-[#FFD400]">
                     <Upload className="h-4 w-4 text-[#FFD400]" aria-hidden="true" />
@@ -704,7 +704,7 @@ export function CommunityDrawer({
                         ? 'Compressing image...'
                         : selectedPhotoName
                           ? `Attached: ${selectedPhotoName}`
-                          : 'Choose photo file (auto-compressed WebP)'}
+                          : kind === 'wikipedia' ? 'Attach article image (required)' : 'Choose photo file (auto-compressed WebP)'}
                     </span>
                     <input
                       ref={imageInputRef}
@@ -741,7 +741,7 @@ export function CommunityDrawer({
                         clearAttachedFile();
                       }
                     }}
-                    placeholder="...or paste an https:// image URL"
+                    placeholder={kind === "wikipedia" ? "...or paste an https:// article image URL" : "...or paste an https:// image URL"}
                     className="w-full border border-[#2A2D24] bg-[#0E0F0C] px-3 py-2 text-xs text-[#EDE6D6] placeholder:text-[#5F5B50] focus:border-[#FFD400] focus:outline-none"
                   />
                   {!compressedMedia && mediaUrl.startsWith('https://') && (
