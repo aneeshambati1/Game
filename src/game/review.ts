@@ -7,7 +7,7 @@ export interface ReviewSourceItem {
   clue: string | null;
   source: string;
   sourceName: string;
-  license: 'CC0' | 'PDM' | 'CC BY' | 'Apache 2.0';
+  license: string;
   author: string;
   approved: boolean;
   capturedAt: string | null;
