@@ -1,19 +1,17 @@
-import { GoogleGenAI } from '@google/genai';
-
-const ai = process.env.GEMINI_API_KEY
-  ? new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
-      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-    })
-  : null;
-
-function requireAI() {
-  if (!ai) {
+async function requireAI() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
     const error = new Error('GEMINI_API_KEY is not configured on the server.');
     (error as Error & { statusCode?: number }).statusCode = 503;
     throw error;
   }
-  return ai;
+  // Load the provider SDK only for AI-generated rounds. The real Wikipedia route
+  // remains independent of this package and works without a Gemini credential.
+  const { GoogleGenAI } = await import('@google/genai');
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
 }
 
 export interface WikiSummary {
@@ -82,7 +80,7 @@ export async function fetchRealWikipediaSummary(): Promise<WikiSummary> {
 }
 
 export async function generateFakeWikiSummary(): Promise<WikiSummary> {
-  const client = requireAI();
+  const client = await requireAI();
   const topics = [
     'a minor coastal bird or insect species',
     'a forgotten 19th-century kitchen utensil or hand tool',
