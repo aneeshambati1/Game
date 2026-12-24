@@ -36,7 +36,7 @@ export function CommunityRoundView({
     getCachedSubmissionMedia(submission.id) ||
     submission.mediaUrl ||
     null;
-  const needsImage = submission.kind === 'photo' || (submission.kind === 'wikipedia' && submission.hasMedia);
+  const needsImage = submission.kind === 'photo' || submission.kind === 'wikipedia';
 
   const [imgReady, setImgReady] = useState(false);
 
