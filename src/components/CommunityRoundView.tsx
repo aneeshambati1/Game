@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Check, FileText, Globe, Image as ImageIcon, X } from 'lucide-react';
+import { BookOpen, Check, Globe, Image as ImageIcon, X } from 'lucide-react';
 import type { CommunityRound, RoundOutcome } from '../game/arenaTypes';
 import type { RoundPhase } from '../game/rules';
 import { getCachedSubmissionMedia } from '../lib/community';
@@ -18,7 +18,6 @@ const KIND_META = {
   photo: { label: 'COMMUNITY PHOTO', Icon: ImageIcon },
   website: { label: 'COMMUNITY SITE', Icon: Globe },
   wikipedia: { label: 'COMMUNITY WIKI', Icon: BookOpen },
-  text: { label: 'COMMUNITY TEXT', Icon: FileText },
 } as const;
 
 export function CommunityRoundView({
@@ -37,6 +36,7 @@ export function CommunityRoundView({
     getCachedSubmissionMedia(submission.id) ||
     submission.mediaUrl ||
     null;
+  const needsImage = submission.kind === 'photo' || (submission.kind === 'wikipedia' && submission.hasMedia);
 
   const [imgReady, setImgReady] = useState(false);
 
@@ -63,7 +63,7 @@ export function CommunityRoundView({
   useEffect(() => {
     if (phase !== 'ready') return;
 
-    if (submission.kind !== 'photo') {
+    if (!needsImage) {
       onVisibleRef.current?.();
       return;
     }
@@ -102,7 +102,7 @@ export function CommunityRoundView({
       }
     }, 3000);
     return () => window.clearTimeout(decodeTimeoutId);
-  }, [submission.id, submission.kind, submission.hasMedia, imgSrc, phase]);
+  }, [submission.id, submission.kind, submission.hasMedia, imgSrc, needsImage, phase]);
 
   return (
     <div
@@ -127,8 +127,8 @@ export function CommunityRoundView({
 
       {/* Body */}
       <div className="relative p-3.5 sm:p-4">
-        {submission.kind === 'photo' && (
-          <div className="relative mx-auto aspect-square max-h-[260px] w-full overflow-hidden bg-[#0E0F0C]">
+        {needsImage && (
+          <div className="relative mx-auto aspect-[4/3] max-h-[260px] w-full overflow-hidden bg-[#0E0F0C]">
             {imgSrc ? (
               <img
                 ref={imgRef}
@@ -163,7 +163,7 @@ export function CommunityRoundView({
 
         <h2
           className={`${
-            submission.kind === 'photo' ? 'mt-2.5' : ''
+            needsImage ? 'mt-2.5' : ''
           } font-display text-lg font-extrabold leading-tight text-[#EDE6D6] sm:text-xl`}
         >
           {submission.title}
