@@ -618,8 +618,8 @@ const BASE = {
   capturedAt: null,
   device: null,
   bytes: 0,
-  width: 1024,
-  height: 1024,
+  width: 0,
+  height: 0,
   meanLuma: 128,
   dHash: '',
   collectedAt: '2026-12-24',
@@ -647,5 +647,7 @@ export const DEEP_IMAGE_CHALLENGES: ReviewSourceItem[] = [
     license: 'CC BY 4.0',
     subject: 'Synthetic visual scene',
     isAI: true,
+    width: 1024,
+    height: 1024,
   })),
 ];
