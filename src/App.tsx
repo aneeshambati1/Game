@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { ArrowRight, Bell, Check, ExternalLink, Upload, User as UserIcon, Volume2, VolumeX, X } from 'lucide-react';
 import rawPhotoRoom from './data/photo-room.json';
@@ -10,10 +10,11 @@ import { CHAT_SAMPLES } from './data/chatSamples';
 import { DEEP_IMAGE_CHALLENGES } from './data/deepImageChallenges';
 import { FORGER_RIGHT_LINES, FORGER_WRONG_LINES } from './data/forgerLines';
 import { STRINGS } from './data/strings';
-import { BlindReviewView } from './components/BlindReviewView';
-import { CaseFileView } from './components/CaseFileView';
+import type { DrawerTab } from './components/CommunityDrawer';
+const BlindReviewView = lazy(() => import('./components/BlindReviewView').then((m) => ({ default: m.BlindReviewView })));
+const CaseFileView = lazy(() => import('./components/CaseFileView').then((m) => ({ default: m.CaseFileView })));
+const CommunityDrawer = lazy(() => import('./components/CommunityDrawer').then((m) => ({ default: m.CommunityDrawer })));
 import { ChatLabView } from './components/ChatLabView';
-import { CommunityDrawer, type DrawerTab } from './components/CommunityDrawer';
 import { CommunityRoundView } from './components/CommunityRoundView';
 import { EvidenceCard } from './components/EvidenceCard';
 import { ForgerFace, type FaceMood } from './components/ForgerFace';
@@ -1162,6 +1163,7 @@ export default function App() {
 
   if (import.meta.env.DEV && reviewOpen) {
     return (
+      <Suspense fallback={<div className="min-h-dvh bg-[#0E0F0C] p-6 font-mono text-xs text-[#B8B2A3]">Loading blind review…</div>}>
       <BlindReviewView
         onExit={() => {
           setReviewOpen(false);
@@ -1170,10 +1172,12 @@ export default function App() {
           window.history.replaceState({}, '', url.pathname + url.search);
         }}
       />
+      </Suspense>
     );
   }
 
   const drawerNode = (
+    <Suspense fallback={null}>
     <CommunityDrawer
       open={drawerOpen}
       initialTab={drawerTab}
@@ -1187,12 +1191,14 @@ export default function App() {
       onBrowserNotifToggle={handleBrowserNotifToggle}
       onSubmitted={() => refreshCommunityPool(true)}
     />
+    </Suspense>
   );
 
   if (phase === 'gameover') {
     const completedRound = lives > 0 && itemsSeen >= GAME_CONFIG.roundLength;
     return (
       <>
+        <Suspense fallback={<main className="flex min-h-dvh items-center justify-center bg-[#0E0F0C] font-mono text-xs text-[#B8B2A3]">Preparing your case file…</main>}>
         <CaseFileView
           score={score}
           best={best}
@@ -1208,6 +1214,7 @@ export default function App() {
           onRestart={handleRestart}
           onOpenCommunity={() => openCommunity('submit')}
         />
+        </Suspense>
         {drawerNode}
       </>
     );
