@@ -26,7 +26,7 @@ export function ChatLabView({ round, phase, outcome, autoAdvancing = false, onAd
       <div className="border-b border-[#2A2D24] bg-[#0E0F0C] px-3.5 py-3 text-center">
         <div className="flex items-center justify-center gap-2 font-display text-base font-extrabold tracking-[0.08em] text-[#FFD400]">
           <MessageSquare className="h-4 w-4" aria-hidden="true" />
-          WHICH PERSON IS AI?
+          GUESS WHICH PERSON IS AI?
         </div>
         <p className="mt-1 font-mono text-[10px] tracking-wide text-[#A49E90]">
           ONE IS HUMAN. ONE IS AI. TRUST YOUR READ.
