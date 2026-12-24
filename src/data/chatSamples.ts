@@ -13,8 +13,8 @@ export interface ChatSample {
   person1Sender: ChatSpeaker;
   tell: string | null;
   difficulty: 1 | 2 | 3;
-  sourceUrl: string;
-  sourceRecord: string;
+  sourceUrl?: string;
+  sourceRecord?: string;
 }
 
 /**
@@ -43,10 +43,10 @@ export const CHAT_SAMPLES: readonly ChatSample[] = [
   },
   {
     id: 'oasst-mgmt',
-    prompt: 'A question about a music band',
+    prompt: 'A casual question about online tools',
     messages: [
-      { sender: 'A', text: 'Does MGMT do concerts?', delayLabel: '0.0s' },
-      { sender: 'B', text: 'Yes they do! For up to date information you should check their website whoismgmt.com/tour', delayLabel: '1.1s' },
+      { sender: 'A', text: 'wow, that’s a lot of different things you can do. Are you capable of searching the internet?', delayLabel: '0.0s' },
+      { sender: 'B', text: 'You bet I am.', delayLabel: '1.1s' },
     ],
     isAI: true,
     aiSender: 'B',
@@ -54,7 +54,7 @@ export const CHAT_SAMPLES: readonly ChatSample[] = [
     tell: 'The original dataset identifies the question as a human prompter message and the reply as an assistant response. Person numbering was flipped for this round.',
     difficulty: 3,
     sourceUrl: OASST_SOURCE,
-    sourceRecord: '36ed97e5-da8a-4698-966d-f23390262a38 → 912f3649-b22b-40d9-a6d8-8e21124fcc96',
+    sourceRecord: 'c53f11e8-2c61-41e4-90c9-2fe7325b6470 → 7addd112-b335-453e-b5e2-f9e4820618d9',
   },
   {
     id: 'oasst-song',
