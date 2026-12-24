@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Pause, Play, RotateCcw, Volume2, X } from 'lucide-react';
+import { Check, Pause, Play, RotateCcw, Volume2, X } from 'lucide-react';
 import type { RoundOutcome, VoiceRound } from '../game/arenaTypes';
 import { getCardTiltDeg, TIMING, type RoundPhase } from '../game/rules';
 import { STRINGS } from '../data/strings';
@@ -161,7 +161,6 @@ export function VoiceRoundView({
   return (
     <div
       data-testid="voice-round-card"
-      onClick={phase === 'stamped' ? onAdvance : undefined}
       style={{ transform: `rotate(${tiltDeg}deg)` }}
       className="relative w-full max-w-[390px] border-[10px] border-[#EDE6D6] bg-[#161813] p-4 shadow-[0_18px_40px_rgba(0,0,0,0.68)] sm:border-[12px] sm:p-5"
     >
@@ -290,27 +289,24 @@ export function VoiceRoundView({
         >
           <div
             data-testid="verdict-stamp"
-            className="animate-stamp-slam inline-flex items-center gap-2 border-[4px] bg-[#0E0F0C]/92 px-5 py-2 font-display text-2xl font-extrabold tracking-[0.1em]"
+            role="status"
+            aria-live="polite"
+            className="animate-stamp-slam flex flex-col items-center gap-1 border-[4px] bg-[#0E0F0C]/92 px-5 py-3 font-display font-extrabold tracking-[0.1em]"
             style={{ color: stampAccent, borderColor: stampAccent }}
           >
-            {outcome.correct ? (
-              <Check className="h-6 w-6 stroke-[3]" aria-hidden="true" />
-            ) : (
-              <X className="h-6 w-6 stroke-[3]" aria-hidden="true" />
-            )}
-            <span>{stampText}</span>
+            <span className="flex items-center gap-2 text-2xl">
+              {outcome.correct ? (
+                <Check className="h-6 w-6 stroke-[3]" aria-hidden="true" />
+              ) : (
+                <X className="h-6 w-6 stroke-[3]" aria-hidden="true" />
+              )}
+              {outcome.correct ? 'RIGHT' : 'WRONG'}
+            </span>
+            <span className="font-mono text-[11px] tracking-[0.12em] text-[#EDE6D6]">{stampText}</span>
           </div>
         </div>
       )}
 
-      {showStamp && (
-        <div className="mt-3 flex justify-center">
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.08em] text-[#B8B2A3]">
-            <span>{autoAdvancing ? 'NEXT LOADING...' : STRINGS.btnNext}</span>
-            {!autoAdvancing && <ArrowRight className="h-3 w-3" aria-hidden="true" />}
-          </span>
-        </div>
-      )}
     </div>
   );
 }
