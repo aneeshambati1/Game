@@ -12,7 +12,8 @@ export type PhotoSourceName =
   | 'monet-z-image'
   | 'commoncatalog-cc-by'
   | 'wikimedia-commons'
-  | 'openverse';
+  | 'openverse'
+  | 'met-museum';
 
 export interface ManifestItem {
   id: string;
@@ -25,6 +26,10 @@ export interface ManifestItem {
   sourceName: PhotoSourceName;
   license: AllowedLicense;
   author: string;
+  datasetRowId?: string | null;
+  datasetUrl?: string;
+  assetSha256?: string;
+  sourceAssetSha256?: string;
   approved: boolean;
   capturedAt: string | null;
   device: string | null;
@@ -53,6 +58,10 @@ export interface CollectorState {
   openverse: {
     subjectIndex: number;
     page: number;
+  };
+  metmuseum: {
+    subjectIndex: number;
+    offset: number;
   };
   seenSourceKeys: string[];
   dHashes: string[];
@@ -395,6 +404,7 @@ export function createDefaultState(): CollectorState {
     commoncatalog: { offset: 0 },
     wikimedia: { subjectIndex: 0, offset: 0 },
     openverse: { subjectIndex: 0, page: 1 },
+    metmuseum: { subjectIndex: 0, offset: 0 },
     seenSourceKeys: [],
     dHashes: [],
     updatedAt: new Date().toISOString(),
@@ -411,6 +421,7 @@ export function loadCollectorState(): CollectorState {
       commoncatalog: { ...defaults.commoncatalog, ...(parsed.commoncatalog ?? {}) },
       wikimedia: { ...defaults.wikimedia, ...(parsed.wikimedia ?? {}) },
       openverse: { ...defaults.openverse, ...(parsed.openverse ?? {}) },
+      metmuseum: { ...defaults.metmuseum, ...(parsed.metmuseum ?? {}) },
       seenSourceKeys: Array.isArray(parsed.seenSourceKeys) ? parsed.seenSourceKeys : [],
       dHashes: Array.isArray(parsed.dHashes) ? parsed.dHashes : [],
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : defaults.updatedAt,

@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import {
   checkLicense,
   extractYear,
@@ -190,6 +192,10 @@ export async function collectFromOpenverse(
         sourceName: 'openverse',
         license,
         author: item.creator?.trim() || 'Openverse contributor',
+        datasetRowId: item.id,
+        datasetUrl: 'https://openverse.org/',
+        assetSha256: crypto.createHash('sha256').update(fs.readFileSync(processed.outputPath)).digest('hex'),
+        sourceAssetSha256: crypto.createHash('sha256').update(imgBuf).digest('hex'),
         approved: false,
         capturedAt: year ? String(year) : null,
         device: null,

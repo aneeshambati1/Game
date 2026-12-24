@@ -1,13 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { ArrowRight, Bell, Check, ExternalLink, Upload, User as UserIcon, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowRight, Bell, Check, ExternalLink, ShieldCheck, Upload, User as UserIcon, Volume2, VolumeX, X } from 'lucide-react';
 import rawPhotoRoom from './data/photo-room.json';
 import runtimeMedia from './data/runtime-media.json';
 import { WIKI_ARTICLES } from './data/wikiArticles';
 import { OFFLINE_WEB_SITES } from './data/offlineWebSites';
 import { VOICE_CLIPS } from './data/voiceClips';
 import { CHAT_SAMPLES } from './data/chatSamples';
-import { DEEP_IMAGE_CHALLENGES } from './data/deepImageChallenges';
 import { FORGER_RIGHT_LINES, FORGER_WRONG_LINES } from './data/forgerLines';
 import { STRINGS } from './data/strings';
 import type { DrawerTab } from './components/CommunityDrawer';
@@ -46,7 +45,19 @@ import {
   type PlayerPsychProfile,
   type RoundMode,
 } from './game/director';
-import type { ReviewSourceItem } from './game/review';
+import { buildPlayablePhotoPool, loadReviewDecisions, type ReviewSourceItem } from './game/review';
+import { isEligibleAiPhoto, isEligibleRealPhoto } from './game/photoSourcePolicy';
+import {
+  balanceBinaryPhotoPool,
+  getAdaptiveTargetDifficulty,
+  getGamePlayStyle,
+  loadAdaptiveProfile,
+  pickMatchedShowdownPair,
+  pickScoredUnseen,
+  recordAdaptiveAnswer,
+  saveAdaptiveProfile,
+  type AdaptivePlayerProfile,
+} from './game/adaptive';
 import { calculateAiImpact, type AiImpactAnswer, type AiImpactCategory } from './game/aiImpact';
 import {
   GAME_CONFIG,
@@ -69,22 +80,29 @@ import {
   ensureUserProfile,
   fetchPublicSubmissions,
   fetchSubmissionMedia,
-  recordCommunityGuess,
   subscribeOwnerNotifications,
   type NotificationRecord,
 } from './lib/community';
 
 const AVAILABLE_PHOTO_FILES = new Set(runtimeMedia.photoFiles);
 const AVAILABLE_VOICE_FILES = new Set(runtimeMedia.voiceFiles);
-const ALL_PHOTOS = [
-  ...(rawPhotoRoom as ReviewSourceItem[]).filter(
-    (p) => p.approved && Boolean(p.file) && AVAILABLE_PHOTO_FILES.has(p.file!),
-  ),
-  ...DEEP_IMAGE_CHALLENGES,
-];
-const REAL_PHOTOS = ALL_PHOTOS.filter((p) => !p.isAI);
-const AI_PHOTOS = ALL_PHOTOS.filter((p) => p.isAI);
+const RAW_PHOTO_ITEMS = rawPhotoRoom as ReviewSourceItem[];
+const AI_PHOTOS = RAW_PHOTO_ITEMS.filter((item) => isEligibleAiPhoto(item, AVAILABLE_PHOTO_FILES));
+const REAL_PHOTOS = RAW_PHOTO_ITEMS.filter((item) => isEligibleRealPhoto(item, AVAILABLE_PHOTO_FILES));
+const ALL_PHOTOS = [...REAL_PHOTOS, ...AI_PHOTOS];
 const AVAILABLE_VOICE_CLIPS = VOICE_CLIPS.filter((clip) => AVAILABLE_VOICE_FILES.has(clip.file));
+
+function getRoundAdaptiveMeta(round: ArenaRound): { type: string; subject: string | null; itemId: string | null } {
+  switch (round.mode) {
+    case 'photo': return { type: 'photo', subject: round.item.subject, itemId: round.item.id };
+    case 'showdown': return { type: 'showdown', subject: round.left.subject || round.right.subject, itemId: round.left.id + ':' + round.right.id };
+    case 'voice': return { type: 'voice', subject: 'voice', itemId: round.clip.id };
+    case 'web': return { type: 'website', subject: 'websites', itemId: round.site.id };
+    case 'wiki': return { type: 'wiki', subject: 'wiki', itemId: round.article.id };
+    case 'chat': return { type: 'chat', subject: 'chat', itemId: round.chat.id };
+    case 'community': return { type: round.submission.kind, subject: round.submission.kind, itemId: round.submission.id };
+  }
+}
 
 type ModeRunStats = Record<RoundMode, { attempts: number; correct: number; totalMs: number }>;
 
@@ -122,10 +140,10 @@ function getDeskLampClass(streak: number): string {
 export default function App() {
   const [reviewOpen, setReviewOpen] = useState(
     () =>
-      import.meta.env.DEV &&
       new URLSearchParams(window.location.search).get('review') === '1',
   );
   const [muted, setMuted] = useState(() => deskAudio.isMuted());
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   // Firebase Auth, Community Drawer & Notifications
   const [authReady, setAuthReady] = useState(false);
@@ -179,6 +197,7 @@ export default function App() {
   const [wikiImgFailed, setWikiImgFailed] = useState(false);
 
   const psychRef = useRef<PlayerPsychProfile>(loadPsychProfile());
+  const adaptiveRef = useRef<AdaptivePlayerProfile>(loadAdaptiveProfile());
   const usedPhotosRef = useRef<Set<string>>(new Set(deviceHistoryRef.current.seenPhotos));
   const usedVoiceRef = useRef<Set<string>>(new Set(deviceHistoryRef.current.seenVoice));
   const usedWikiRef = useRef<Set<string>>(new Set(deviceHistoryRef.current.seenWiki));
@@ -399,12 +418,12 @@ export default function App() {
         hasCommunityReady: hasCommunity,
       });
 
-      const targetDifficulty = getTargetDifficulty(
-        curStreak,
-        curWrongStreak,
-        deviceHistoryRef.current.lifetimeAttempts,
-        deviceHistoryRef.current.lifetimeCorrect,
-      );
+      const adaptiveTarget = getAdaptiveTargetDifficulty(adaptiveRef.current, nextRoundNum, curWrongStreak, curStreak);
+      const targetDifficulty = adaptiveTarget <= 2 ? 1 : adaptiveTarget === 3 ? 2 : 3;
+      const taggedPhotos = buildPlayablePhotoPool(ALL_PHOTOS, loadReviewDecisions());
+      const taggedReal = taggedPhotos.filter((item) => !item.isAI);
+      const taggedAI = taggedPhotos.filter((item) => item.isAI);
+      const balancedPhotos = balanceBinaryPhotoPool(taggedPhotos, nextRoundNum);
 
       if (mode === 'community' && hasCommunity) {
         const pick = pickUnseenFromPool(communityPoolRef.current, usedCommunityRef.current);
@@ -426,21 +445,20 @@ export default function App() {
           mode: 'voice',
           roundNumber: nextRoundNum,
           clip: pick.item,
-          timeLimitSec: Math.ceil(pick.item.durationSec) + 10,
+          timeLimitSec: curWrongStreak >= 2 ? Math.max(8, Math.round((Math.ceil(pick.item.durationSec) + 10) * 0.75)) : Math.ceil(pick.item.durationSec) + 10,
         };
       }
 
-      if (mode === 'showdown' && REAL_PHOTOS.length > 0 && AI_PHOTOS.length > 0) {
-        const realPick = pickAdaptiveUnseen(REAL_PHOTOS, usedPhotosRef.current, targetDifficulty);
-        const aiPick = pickAdaptiveUnseen(AI_PHOTOS, usedPhotosRef.current, targetDifficulty);
-        if (realPick.wrapped || aiPick.wrapped) setPoolNotice(STRINGS.poolWrappedNote('photos'));
+      if (mode === 'showdown' && taggedReal.length > 0 && taggedAI.length > 0) {
+        const pair = pickMatchedShowdownPair(taggedReal, taggedAI, usedPhotosRef.current, adaptiveTarget, adaptiveRef.current, nextRoundNum);
+        if (pair.wrapped) setPoolNotice(STRINGS.poolWrappedNote('photos'));
         const aiOnLeft = Math.random() < 0.5;
         return {
           mode: 'showdown',
           roundNumber: nextRoundNum,
-          left: aiOnLeft ? aiPick.item : realPick.item,
-          right: aiOnLeft ? realPick.item : aiPick.item,
-          timeLimitSec: 15,
+          left: aiOnLeft ? pair.ai : pair.real,
+          right: aiOnLeft ? pair.real : pair.ai,
+          timeLimitSec: curWrongStreak >= 2 ? 12 : 15,
         };
       }
 
@@ -451,7 +469,7 @@ export default function App() {
           mode: 'web',
           roundNumber: nextRoundNum,
           site: pick.item,
-          timeLimitSec: 10,
+          timeLimitSec: curWrongStreak >= 2 ? 8 : 10,
         };
       }
 
@@ -462,7 +480,7 @@ export default function App() {
           mode: 'wiki',
           roundNumber: nextRoundNum,
           article: pick.item,
-          timeLimitSec: 40,
+          timeLimitSec: curWrongStreak >= 2 ? 30 : 40,
         };
       }
 
@@ -473,11 +491,11 @@ export default function App() {
           mode: 'chat',
           roundNumber: nextRoundNum,
           chat: { ...pick.item, origin: 'curated' },
-          timeLimitSec: 20,
+          timeLimitSec: curWrongStreak >= 2 ? 15 : 20,
         };
       }
 
-      const pick = pickAdaptiveUnseen(ALL_PHOTOS, usedPhotosRef.current, targetDifficulty);
+      const pick = pickScoredUnseen(balancedPhotos, usedPhotosRef.current, adaptiveTarget, adaptiveRef.current, nextRoundNum);
       if (pick.wrapped) setPoolNotice(STRINGS.poolWrappedNote('photos'));
       return {
         mode: 'photo',
@@ -502,13 +520,8 @@ export default function App() {
   );
 
   const [currentRound, setCurrentRound] = useState<ArenaRound>(() => {
-    const targetDifficulty = getTargetDifficulty(
-      0,
-      0,
-      deviceHistoryRef.current.lifetimeAttempts,
-      deviceHistoryRef.current.lifetimeCorrect,
-    );
-    const first = pickAdaptiveUnseen(ALL_PHOTOS, usedPhotosRef.current, targetDifficulty).item;
+    const initialPool = balanceBinaryPhotoPool(buildPlayablePhotoPool(ALL_PHOTOS, loadReviewDecisions()), 1);
+    const first = pickScoredUnseen(initialPool, usedPhotosRef.current, 1, adaptiveRef.current, 1).item;
     return {
       mode: 'photo',
       roundNumber: 1,
@@ -681,6 +694,20 @@ export default function App() {
       psychRef.current = updatedProfile;
       savePsychProfile(updatedProfile);
       persistDeviceHistory({ attemptsDelta: 1, correctDelta: correct ? 1 : 0 });
+
+      const adaptiveMeta = getRoundAdaptiveMeta(currentRound);
+      const guessedAnswer = timedOut ? 'timeout' : (correct ? (wasAI ? 'ai' : 'real') : (wasAI ? 'real' : 'ai'));
+      adaptiveRef.current = recordAdaptiveAnswer(adaptiveRef.current, {
+        answer: guessedAnswer,
+        correct: !timedOut && correct,
+        responseMs: elapsedMs,
+        confident: finalIsSure,
+        type: adaptiveMeta.type,
+        subject: adaptiveMeta.subject,
+        roundNumber,
+        itemId: adaptiveMeta.itemId,
+      });
+      saveAdaptiveProfile(adaptiveRef.current);
 
       if (finalIsSure) {
         setSureStats((prev) => ({
@@ -939,20 +966,6 @@ export default function App() {
       } else if (currentRound.mode === 'community') {
         const sub = currentRound.submission;
         const wasCorrect = guessedAI === sub.isAI;
-        void recordCommunityGuess(sub, guessedAI, wasCorrect).then(({ recorded }) => {
-          if (recorded) {
-            communityPoolRef.current = communityPoolRef.current.map((item) =>
-              item.id === sub.id
-                ? {
-                    ...item,
-                    totalGuesses: item.totalGuesses + 1,
-                    correctGuesses: item.correctGuesses + (wasCorrect ? 1 : 0),
-                    wrongGuesses: item.wrongGuesses + (wasCorrect ? 0 : 1),
-                  }
-                : item,
-            );
-          }
-        });
         commitRoundResult(
           sub.isAI,
           wasCorrect,
@@ -1034,13 +1047,8 @@ export default function App() {
     usedRightLinesRef.current.clear();
     usedWrongLinesRef.current.clear();
 
-    const targetDifficulty = getTargetDifficulty(
-      0,
-      0,
-      deviceHistoryRef.current.lifetimeAttempts,
-      deviceHistoryRef.current.lifetimeCorrect,
-    );
-    const pick = pickAdaptiveUnseen(ALL_PHOTOS, usedPhotosRef.current, targetDifficulty);
+    const restartPool = balanceBinaryPhotoPool(buildPlayablePhotoPool(ALL_PHOTOS, loadReviewDecisions()), 1);
+    const pick = pickScoredUnseen(restartPool, usedPhotosRef.current, 1, adaptiveRef.current, 1);
     persistDeviceHistory();
     setPoolNotice(pick.wrapped ? STRINGS.poolWrappedNote('photos') : null);
     setSwapNotice(null);
@@ -1129,7 +1137,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen, phase, currentRound.mode, contentVisible, handleBinaryGuess, handleChatGuess, handleShowdownPick, advanceToNext, handleRestart]);
 
-  const insight = useMemo(() => buildBlindSpotInsight(runStats, sureStats), [runStats, sureStats]);
+  const playStyle = getGamePlayStyle(adaptiveRef.current);
+  const insight = useMemo(() => ({ ...buildBlindSpotInsight(runStats, sureStats), archetype: playStyle?.label ?? 'Warming Up' }), [runStats, sureStats, playStyle?.label]);
   const aiImpact = useMemo(() => calculateAiImpact(aiImpactAnswers), [aiImpactAnswers]);
   const rankInfo = useMemo(
     () => getRankInfo(lifetimeStats.attempts, lifetimeStats.correct),
@@ -1161,7 +1170,32 @@ export default function App() {
     setDrawerOpen(true);
   }, [clearTimers]);
 
-  if (import.meta.env.DEV && reviewOpen) {
+  if (privacyOpen) {
+    return (
+      <main className="desk-grain min-h-dvh w-full bg-[#0E0F0C] px-5 py-8 text-[#EDE6D6] sm:px-8" data-testid="privacy-page">
+        <div className="mx-auto max-w-[560px]">
+          <button type="button" onClick={() => setPrivacyOpen(false)} className="mb-8 flex min-h-[44px] items-center gap-2 font-mono text-xs text-[#B8B2A3] hover:text-[#FFD400]">← BACK TO GAME</button>
+          <p className="font-mono text-[10px] tracking-[0.2em] text-[#FFD400]">BEAT THE FORGER / PRIVACY</p>
+          <h1 className="mt-2 font-display text-4xl font-extrabold">Your data stays yours.</h1>
+          <div className="mt-6 space-y-4 border-y border-[#2A2D24] py-5 font-mono text-xs leading-relaxed text-[#C7C1B2]">
+            <p><strong className="text-[#EDE6D6]">On this device:</strong> game answers, response times, confidence taps, round types, subject accuracy, seen items, best score and blind-review tags are stored locally in this browser. They are used only to adapt rounds and display your game style.</p>
+            <p><strong className="text-[#EDE6D6]">Not collected:</strong> location, browsing history, battery status, device fingerprint or identity. Local clock information is not sent to the game.</p>
+            <p><strong className="text-[#EDE6D6]">Server storage:</strong> this adaptive profile is never sent to our server. Community submissions and sign-in are separate, explicit features; playing a community item does not submit your personal guess.</p>
+            <p><strong className="text-[#EDE6D6]">Your control:</strong> delete the local game data below. This does not delete a community submission you previously published or your separate sign-in account.</p>
+          </div>
+          <button type="button" onClick={() => { setPrivacyOpen(false); setReviewOpen(true); }} className="mt-6 min-h-[44px] w-full border border-[#FFD400] px-4 font-mono text-xs font-bold text-[#FFD400] hover:bg-[#FFD400]/10">OPEN BLIND PHOTO REVIEW</button>
+          <button type="button" onClick={() => {
+            if (window.confirm('Delete this device’s Beat the Forger scores, history, adaptive profile and blind-review tags?')) {
+              for (const key of Object.keys(window.localStorage)) if (key.startsWith('btf_')) window.localStorage.removeItem(key);
+              window.location.reload();
+            }
+          }} className="mt-6 min-h-[48px] w-full border-2 border-[#FF6B5F] px-4 font-mono text-xs font-bold tracking-wide text-[#FF8A80] hover:bg-[#FF6B5F]/10" data-testid="delete-local-data">DELETE LOCAL GAME DATA</button>
+        </div>
+      </main>
+    );
+  }
+
+  if (reviewOpen) {
     return (
       <Suspense fallback={<div className="min-h-dvh bg-[#0E0F0C] p-6 font-mono text-xs text-[#B8B2A3]">Loading blind review…</div>}>
       <BlindReviewView
@@ -1209,6 +1243,8 @@ export default function App() {
           foolerStamp={foolerInfo.stamp}
           foolerImage={foolerInfo.image}
           insight={insight}
+          playStyle={playStyle}
+          onOpenPrivacy={() => setPrivacyOpen(true)}
           aiImpact={aiImpact}
           rankInfo={rankInfo}
           onRestart={handleRestart}
@@ -1420,6 +1456,16 @@ export default function App() {
           </div>
 
           <LivesDisplay lives={lives} />
+
+          <button
+            type="button"
+            aria-label="Privacy and local data controls"
+            onClick={() => setPrivacyOpen(true)}
+            className="flex h-8 w-8 items-center justify-center text-[#B8B2A3] hover:text-[#FFD400]"
+            data-testid="privacy-open-btn"
+          >
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+          </button>
 
           <button
             type="button"
