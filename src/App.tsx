@@ -324,7 +324,9 @@ export default function App() {
     try {
       const hadItems = communityPoolRef.current.length > 0;
       const items = (await fetchPublicSubmissions(25)).filter(
-        (item) => item.hasMedia && (item.kind === 'photo' || item.kind === 'wikipedia'),
+        (item) =>
+          (item.kind === 'photo' && item.hasMedia) ||
+          (item.kind === 'wikipedia' && Boolean(item.hasMedia || item.mediaUrl)),
       );
       communityPoolRef.current = items;
       if (forceRequeue || (!hadItems && items.length > 0)) {
