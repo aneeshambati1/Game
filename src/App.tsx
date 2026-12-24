@@ -874,10 +874,15 @@ export default function App() {
           guessedAI === it.isAI,
           isSure,
           false,
-          formatRealPhotoFact(it),
+          it.isAI
+            ? 'Fully synthetic image · SID-Set research dataset'
+            : formatRealPhotoFact(it),
           null,
-          null,
-          null,
+          it.source || 'https://huggingface.co/datasets/saberzl/SID_Set',
+          it.isAI ? 'View dataset label and license' : 'View original photograph and license',
+          it.isAI
+            ? 'This image is labelled fully synthetic in SID-Set (label 1). Manipulated examples were excluded.'
+            : `Original photograph by ${it.author} · ${it.license}. Check the Wikimedia Commons source page for full attribution.`,
           {
             label: `PHOTO · ITEM ${String(currentRound.roundNumber).padStart(2, '0')}`,
             stamp: it.isAI ? 'FORGED' : 'REAL',
@@ -910,7 +915,7 @@ export default function App() {
           false,
           !s.isAI ? `${s.credit} (${s.license})` : s.credit,
           s.sourceUrl,
-          s.liveUrl ? 'Open live website' : s.sourceUrl ? 'Open repository / site' : null,
+          s.sourceUrl ? 'View creator authorship evidence' : null,
           s.tell,
           {
             label: `SITE · ${s.title}`,
