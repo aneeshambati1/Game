@@ -507,7 +507,7 @@ export async function fetchMySubmissions(uid: string): Promise<SubmissionRecord[
           id: d.id,
           ownerId: String(data.ownerId ?? ''),
           authorName: String(data.authorName ?? ''),
-          kind: (data.kind as SubmissionKind) ?? 'text',
+          kind: (data.kind as SubmissionKind) ?? 'photo',
           title: String(data.title ?? ''),
           content: String(data.content ?? ''),
           sourceUrl: String(data.sourceUrl ?? ''),
