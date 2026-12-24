@@ -282,19 +282,6 @@ export default function App() {
   const remainingSecRef = useRef<number | null>(15);
   const lastTickSecRef = useRef<number | null>(null);
 
-  // Background prefetched live chat sample (optional Gemini API route)
-  const chatQueueRef = useRef<
-    Array<{
-      id: string;
-      prompt: string;
-      messages: Array<{ sender: 'A' | 'B'; text: string; delayLabel: string }>;
-      isAI: boolean;
-      tell: string | null;
-      difficulty: 1 | 2 | 3;
-      origin: 'gemini-live';
-    }>
-  >([]);
-
   const persistDeviceHistory = useCallback((extra?: { attemptsDelta?: number; correctDelta?: number; roundsDelta?: number }) => {
     const h = deviceHistoryRef.current;
     h.seenPhotos = Array.from(usedPhotosRef.current);
