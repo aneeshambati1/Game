@@ -1,8 +1,10 @@
-import { RotateCcw, Upload, X } from 'lucide-react';
+import { useState } from 'react';
+import { RotateCcw, Share2, Upload, X } from 'lucide-react';
 import { STRINGS } from '../data/strings';
 import { MODE_LABELS, type BlindSpotInsight } from '../game/director';
 import { GAME_CONFIG } from '../game/rules';
 import type { RankInfo } from '../game/storage';
+import { shouldShowAiImpact, type AiImpactReport } from '../game/aiImpact';
 
 interface CaseFileViewProps {
   score: number;
@@ -14,6 +16,7 @@ interface CaseFileViewProps {
   foolerStamp: string | null;
   foolerImage: string | null;
   insight: BlindSpotInsight;
+  aiImpact: AiImpactReport;
   rankInfo: RankInfo;
   onRestart: () => void;
   onOpenCommunity?: () => void;
@@ -29,13 +32,114 @@ export function CaseFileView({
   foolerStamp,
   foolerImage,
   insight,
+  aiImpact,
   rankInfo,
   onRestart,
   onOpenCommunity,
 }: CaseFileViewProps) {
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const impactColor =
+    aiImpact.score <= 25 ? '#7CFFCB' :
+      aiImpact.score <= 50 ? '#FFD400' :
+        aiImpact.score <= 75 ? '#FF9B54' : '#FF3B30';
+
+  const handleShareImpact = async () => {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 630;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas is unavailable');
+
+      const background = ctx.createLinearGradient(0, 0, 1200, 630);
+      background.addColorStop(0, '#171914');
+      background.addColorStop(1, '#0E0F0C');
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, 1200, 630);
+      ctx.strokeStyle = '#FFD400';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(36, 36, 1128, 558);
+
+      ctx.fillStyle = '#B8B2A3';
+      ctx.font = '700 25px ui-monospace, monospace';
+      ctx.fillText('BEAT THE FORGER  /  CASE FILE', 82, 102);
+      ctx.fillStyle = '#EDE6D6';
+      ctx.font = '800 54px system-ui, sans-serif';
+      ctx.fillText('HOW AI-AFFECTED ARE YOU?', 82, 178);
+
+      ctx.fillStyle = '#FFD400';
+      ctx.font = '900 82px system-ui, sans-serif';
+      ctx.fillText(String(aiImpact.score), 88, 320);
+      ctx.fillStyle = '#A49E90';
+      ctx.font = '700 23px ui-monospace, monospace';
+      ctx.fillText('OUT OF 100', 94, 360);
+      ctx.fillStyle = impactColor;
+      ctx.font = '800 34px system-ui, sans-serif';
+      ctx.fillText(aiImpact.band, 88, 420);
+
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 30;
+      ctx.strokeStyle = '#30332B';
+      ctx.beginPath();
+      ctx.arc(865, 335, 180, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = impactColor;
+      ctx.beginPath();
+      ctx.arc(865, 335, 180, Math.PI, Math.PI + Math.PI * (aiImpact.score / 100));
+      ctx.stroke();
+
+      ctx.fillStyle = '#EDE6D6';
+      ctx.font = '700 27px system-ui, sans-serif';
+      ctx.fillText(aiImpact.playPattern, 88, 500);
+      ctx.fillStyle = '#C7C1B2';
+      ctx.font = '600 23px ui-monospace, monospace';
+      const fooledLabel = aiImpact.mostFooled
+        ? 'MOST FOOLED BY  ' + aiImpact.mostFooled.category.toUpperCase()
+        : 'NO CATEGORY FOOLED YOU';
+      ctx.fillText(fooledLabel, 88, 548);
+      ctx.fillStyle = '#8A8578';
+      ctx.font = '18px ui-monospace, monospace';
+      ctx.fillText('A game score from your answers, not a psychological test.', 88, 580);
+      ctx.fillStyle = '#EDE6D6';
+      ctx.font = '600 20px ui-monospace, monospace';
+      ctx.fillText('GAME SCORE  ' + score + '   ·   ' + itemsSeen + ' ANSWERS', 720, 548);
+
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('Could not render the result card');
+      const file = new File([blob], 'beat-the-forger-ai-impact.png', { type: 'image/png' });
+
+      if (
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({
+          files: [file],
+          title: 'My Beat the Forger result',
+          text: 'My AI impact score: ' + aiImpact.score + '/100 — ' + aiImpact.band,
+        });
+        setShareStatus('Result card shared.');
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = file.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setShareStatus('Result card downloaded. You can share the image from your gallery.');
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
+      setShareStatus('Could not create the share card on this device.');
+    }
+  };
+
   return (
     <main
-      className="desk-grain flex min-h-dvh w-full flex-col items-center justify-between px-5 py-6 sm:justify-center sm:gap-6 sm:py-8"
+      className="desk-grain flex min-h-dvh w-full flex-col items-center justify-between overflow-y-auto px-5 py-6 sm:justify-center sm:gap-6 sm:py-8"
       data-testid="case-file"
     >
       <div className="flex w-full max-w-[400px] flex-col">
@@ -111,6 +215,165 @@ export function CaseFileView({
           </div>
           <p className="mt-1 text-[10px] text-[#A49E90]">{rankInfo.nextHint}</p>
         </div>
+
+        {/* Answer-only AI impact meter and exportable share card */}
+        {shouldShowAiImpact(aiImpact.answerCount) && (
+          <section
+            data-testid="ai-impact-card"
+            className="mt-4 border-b border-[#2A2D24] pb-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[11px] font-semibold tracking-[0.12em] text-[#FFD400]">
+                HOW AI-AFFECTED ARE YOU?
+              </p>
+              <span className="font-mono text-[10px] text-[#A49E90] tabular-nums">
+                {aiImpact.answerCount} ANSWERS
+              </span>
+            </div>
+
+            <div
+              role="meter"
+              aria-label="How AI-affected you were"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={aiImpact.score}
+              className="mt-3 border border-[#34372E] bg-[#171914] px-3 py-2.5"
+            >
+              <div className="relative mx-auto h-[118px] w-full max-w-[260px]">
+                <svg viewBox="0 0 220 130" className="absolute inset-0 h-full w-full" aria-hidden="true">
+                  <path
+                    d="M24 110 A86 86 0 0 1 196 110"
+                    fill="none"
+                    stroke="#30332B"
+                    strokeWidth="15"
+                    strokeLinecap="round"
+                    pathLength="100"
+                  />
+                  <path
+                    d="M24 110 A86 86 0 0 1 196 110"
+                    fill="none"
+                    stroke={impactColor}
+                    strokeWidth="15"
+                    strokeLinecap="round"
+                    pathLength="100"
+                    strokeDasharray="100"
+                    strokeDashoffset={100 - aiImpact.score}
+                    style={{ transition: 'stroke-dashoffset 1050ms cubic-bezier(0.2, 0.8, 0.2, 1)' }}
+                  />
+                </svg>
+                <div className="absolute inset-x-0 top-[63px] flex flex-col items-center">
+                  <span
+                    data-testid="ai-impact-score"
+                    className="font-display text-4xl font-extrabold leading-none tabular-nums"
+                    style={{ color: impactColor }}
+                  >
+                    {aiImpact.score}
+                  </span>
+                  <span className="mt-1 font-mono text-[9px] tracking-[0.12em] text-[#A49E90]">
+                    OUT OF 100
+                  </span>
+                </div>
+              </div>
+              <p className="mt-0.5 text-center font-display text-xl font-extrabold" style={{ color: impactColor }}>
+                {aiImpact.band}
+              </p>
+
+              <div className="mt-3 grid grid-cols-4 gap-1">
+                {([
+                  ['0–25', 'Sharp Eye', 'Sharp Eye'],
+                  ['26–50', 'Slightly Fooled', 'Slightly Fooled'],
+                  ['51–75', "AI's Got You", "AI's Got You"],
+                  ['76–100', 'Fully Cooked', 'Fully Cooked'],
+                ] as const).map(([range, label, key]) => {
+                  const active = aiImpact.band === key;
+                  return (
+                    <div
+                      key={range}
+                      className={`min-w-0 border px-1 py-1.5 text-center font-mono text-[8px] leading-tight ${
+                        active
+                          ? 'border-[#FFD400] bg-[#FFD400]/10 text-[#FFD400]'
+                          : 'border-[#34372E] text-[#8A8578]'
+                      }`}
+                    >
+                      <span className="block tabular-nums">{range}</span>
+                      <span className="mt-0.5 block">{label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <p className="mt-3 font-mono text-xs leading-relaxed text-[#EDE6D6]">
+              {aiImpact.playPattern}
+            </p>
+            <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#C7C1B2]">
+              {aiImpact.mostFooled
+                ? `Most fooled by ${aiImpact.mostFooled.category} · ${aiImpact.mostFooled.wrong}/${aiImpact.mostFooled.attempts} wrong.`
+                : 'No content type fooled you in this round.'}
+            </p>
+
+            <div
+              data-testid="ai-impact-share-card"
+              className="mt-3 border border-[#34372E] bg-[#0E0F0C] p-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-mono text-[9px] tracking-[0.13em] text-[#A49E90]">
+                    BEAT THE FORGER · YOUR RESULT
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-extrabold leading-none text-[#EDE6D6]">
+                    AI IMPACT <span style={{ color: impactColor }}>{aiImpact.score}/100</span>
+                  </p>
+                  <p className="mt-1 font-mono text-[10px] font-semibold text-[#C7C1B2]">
+                    {aiImpact.band.toUpperCase()}
+                  </p>
+                </div>
+                <span className="shrink-0 border border-[#34372E] px-2 py-1 font-mono text-[10px] text-[#A49E90]">
+                  {itemsSeen} ROUNDS
+                </span>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden bg-[#30332B]">
+                <div
+                  className="h-full"
+                  style={{
+                    width: aiImpact.score + '%',
+                    backgroundColor: impactColor,
+                    transition: 'width 900ms ease-out',
+                  }}
+                />
+              </div>
+              <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#EDE6D6]">
+                {aiImpact.playPattern}
+              </p>
+              <p className="mt-1 font-mono text-[9px] text-[#A49E90]">
+                {aiImpact.mostFooled
+                  ? 'MOST FOOLED BY ' + aiImpact.mostFooled.category.toUpperCase()
+                  : 'NO CATEGORY FOOLED YOU'}
+              </p>
+              <p className="mt-2 font-mono text-[9px] text-[#777368]">
+                A game score from your answers, not a psychological test.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              data-testid="share-ai-impact"
+              onClick={() => void handleShareImpact()}
+              className="mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-2 border border-[#FFD400] bg-[#171914] px-4 font-mono text-[11px] font-bold tracking-[0.08em] text-[#FFD400] transition-colors hover:bg-[#FFD400]/10 active:scale-[0.99]"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+              SHARE RESULT CARD
+            </button>
+            {shareStatus && (
+              <p role="status" className="mt-1.5 text-center font-mono text-[10px] text-[#A49E90]">
+                {shareStatus}
+              </p>
+            )}
+            <p className="mt-2 text-center font-mono text-[9px] text-[#777368]">
+              A game score from your answers, not a psychological test.
+            </p>
+          </section>
+        )}
 
         {/* Cognitive Blind Spot summary (per-mode accuracy + speed + archetype) */}
         {insight.modesPlayed.length > 0 && (
