@@ -9,7 +9,6 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  FileText,
   Globe,
   Image as ImageIcon,
   LogIn,
@@ -55,7 +54,6 @@ const KIND_TABS: Array<{ id: SubmissionKind; label: string; Icon: typeof ImageIc
   { id: 'photo', label: 'Photo', Icon: ImageIcon },
   { id: 'website', label: 'Website', Icon: Globe },
   { id: 'wikipedia', label: 'Wiki', Icon: BookOpen },
-  { id: 'text', label: 'Text/File', Icon: FileText },
 ];
 
 function formatCommunityError(err: unknown, fallback: string): string {
