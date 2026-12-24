@@ -177,6 +177,111 @@ export default function App() {
   const remainingSecRef = useRef<number | null>(15);
   const lastTickSecRef = useRef<number | null>(null);
 
+const AVAILABLE_PHOTO_FILES = new Set(runtimeMedia.photoFiles);
+const AVAILABLE_VOICE_FILES = new Set(runtimeMedia.voiceFiles);
+const ALL_PHOTOS = [
+  ...(rawPhotoRoom as ReviewSourceItem[]).filter(
+    (p) => p.approved && Boolean(p.file) && AVAILABLE_PHOTO_FILES.has(p.file!),
+  ),
+  ...DEEP_IMAGE_CHALLENGES,
+];
+const REAL_PHOTOS = ALL_PHOTOS.filter((p) => !p.isAI);
+const AI_PHOTOS = ALL_PHOTOS.filter((p) => p.isAI);
+const AVAILABLE_VOICE_CLIPS = VOICE_CLIPS.filter((clip) => AVAILABLE_VOICE_FILES.has(clip.file));
+
+type ModeRunStats = Record<RoundMode, { attempts: number; correct: number; totalMs: number }>;
+
+function createEmptyRunStats(): ModeRunStats {
+  return {
+    photo: { attempts: 0, correct: 0, totalMs: 0 },
+    voice: { attempts: 0, correct: 0, totalMs: 0 },
+    showdown: { attempts: 0, correct: 0, totalMs: 0 },
+    web: { attempts: 0, correct: 0, totalMs: 0 },
+    wiki: { attempts: 0, correct: 0, totalMs: 0 },
+    chat: { attempts: 0, correct: 0, totalMs: 0 },
+    community: { attempts: 0, correct: 0, totalMs: 0 },
+  };
+}
+
+/** Subtle desk-lamp tint shift at streaks 3, 5, 10, 20. */
+function getDeskLampClass(streak: number): string {
+  if (streak >= 20) return 'bg-[#0C1010]';
+  if (streak >= 10) return 'bg-[#0E110E]';
+  if (streak >= 5) return 'bg-[#10100C]';
+  if (streak >= 3) return 'bg-[#0F100C]';
+  return 'bg-[#0E0F0C]';
+}
+
+export default function App() {
+  const [reviewOpen, setReviewOpen] = useState(
+    () =>
+      import.meta.env.DEV &&
+      new URLSearchParams(window.location.search).get('review') === '1',
+  );
+  const [muted, setMuted] = useState(() => deskAudio.isMuted());
+
+  // Firebase Auth, Community Drawer & Notifications
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('submit');
+  const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
+  const [browserNotifEnabled, setBrowserNotifEnabled] = useState(false);
+  const [toastAlert, setToastAlert] = useState<NotificationRecord | null>(null);
+  const seenNotifIdsRef = useRef<Set<string>>(new Set());
+  const communityPoolRef = useRef<CommunityRoundItem[]>([]);
+  const deviceHistoryRef = useRef<DeviceHistory>(loadDeviceHistory());
+  const usedCommunityRef = useRef<Set<string>>(new Set(deviceHistoryRef.current.seenCommunity));
+
+  const [phase, setPhase] = useState<RoundPhase>('ready');
+  const [roundNumber, setRoundNumber] = useState(1);
+  const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [wrongStreak, setWrongStreak] = useState(0);
+  const [best, setBest] = useState(() => loadBestScore());
+  const [lives, setLives] = useState<number>(GAME_CONFIG.maxLives);
+  const [itemsSeen, setItemsSeen] = useState(0);
+  const [runHadNewBest, setRunHadNewBest] = useState(false);
+  const [isAutoAdvancing, setIsAutoAdvancing] = useState(false);
+  const [contentVisible, setContentVisible] = useState(false);
+  const [lifetimeStats, setLifetimeStats] = useState(() => ({
+    attempts: deviceHistoryRef.current.lifetimeAttempts,
+    correct: deviceHistoryRef.current.lifetimeCorrect,
+  }));
+
+  const [outcome, setOutcome] = useState<RoundOutcome | null>(null);
+  const [pickedSide, setPickedSide] = useState<'left' | 'right' | null>(null);
+  const [forgerNote, setForgerNote] = useState<string>(STRINGS.openingNote);
+  const [showNote, setShowNote] = useState(true);
+  const [timeLeftSec, setTimeLeftSec] = useState<number | null>(15);
+  const [foolerInfo, setFoolerInfo] = useState<{
+    label: string | null;
+    stamp: string | null;
+    image: string | null;
+  }>({ label: null, stamp: null, image: null });
+  const [runStats, setRunStats] = useState<ModeRunStats>(() => createEmptyRunStats());
+  const [sureStats, setSureStats] = useState<{ attempts: number; correct: number }>({
+    attempts: 0,
+    correct: 0,
+  });
+  const [poolNotice, setPoolNotice] = useState<string | null>(null);
+  const [swapNotice, setSwapNotice] = useState<string | null>(null);
+  const [wikiImgFailed, setWikiImgFailed] = useState(false);
+
+  const psychRef = useRef<PlayerPsychProfile>(loadPsychProfile());
+  const usedPhotosRef = useRef<Set<string>>(new Set(deviceHistoryRef.current.seenPhotos));
+  const usedVoiceRef = useRef<Set<string>>(new Set(deviceHistoryRef.current.seenVoice));
+  const usedWikiRef = useRef<Set<string>>(new Set(deviceHistoryRef.current.seenWiki));
+  const usedSitesRef = useRef<Set<string>>(new Set(deviceHistoryRef.current.seenSites));
+  const usedChatsRef = useRef<Set<string>>(new Set(deviceHistoryRef.current.seenChats));
+  const usedRightLinesRef = useRef<Set<number>>(new Set());
+  const usedWrongLinesRef = useRef<Set<number>>(new Set());
+  const upcomingQueueRef = useRef<ArenaRound[]>([]);
+  const roundStartRef = useRef<number>(performance.now());
+  const remainingSecRef = useRef<number | null>(15);
+  const lastTickSecRef = useRef<number | null>(null);
+
   // Background prefetched live chat sample (optional Gemini API route)
   const chatQueueRef = useRef<
     Array<{
@@ -351,11 +456,6 @@ export default function App() {
 
 
 
-  const prefetchLiveChat = useCallback(async () => {
-    // Only role-verified OASST1 pairs are used for this mode. The old generator
-    // wrote both sides with one model and could not prove that one speaker was human.
-  }, []);
-
   const preloadRoundAssets = useCallback((round: ArenaRound) => {
     if (round.mode === 'photo' && round.item.file) {
       const img = new Image();
@@ -397,7 +497,7 @@ export default function App() {
         streak: curStreak,
         lives: curLives,
         hasLiveWikiReady: true,
-        hasLiveChatReady: chatQueueRef.current.length > 0,
+        hasLiveChatReady: true,
         hasCommunityReady: hasCommunity,
       });
 
@@ -473,16 +573,6 @@ export default function App() {
       }
 
       if (mode === 'chat') {
-        if (chatQueueRef.current.length > 0 && Math.random() < 0.5) {
-          const live = chatQueueRef.current.shift()!;
-          void prefetchLiveChat();
-          return {
-            mode: 'chat',
-            roundNumber: nextRoundNum,
-            chat: live,
-            timeLimitSec: 20,
-          };
-        }
         const pick = pickAdaptiveUnseen(CHAT_SAMPLES, usedChatsRef.current, targetDifficulty);
         if (pick.wrapped) setPoolNotice(STRINGS.poolWrappedNote('chats'));
         return {
@@ -502,7 +592,7 @@ export default function App() {
         timeLimitSec: 15,
       };
     },
-    [prefetchLiveChat],
+    [],
   );
 
   const ensurePreloadedQueue = useCallback(
@@ -551,11 +641,6 @@ export default function App() {
       active = false;
     };
   }, [currentRound]);
-
-  // Boot background prefetching immediately (zero spinner on Round 1)
-  useEffect(() => {
-    void prefetchLiveChat();
-  }, [prefetchLiveChat]);
 
   // Preload next 2 upcoming rounds on boot
   useEffect(() => {
@@ -624,8 +709,7 @@ export default function App() {
       } else {
         setForgerNote(STRINGS.openingNote);
       }
-
-      void prefetchLiveChat();
+ 
     },
     [
       clearTimers,
@@ -637,7 +721,6 @@ export default function App() {
       ensurePreloadedQueue,
       streak,
       wrongStreak,
-      prefetchLiveChat,
       persistDeviceHistory,
     ],
   );
@@ -1079,9 +1162,8 @@ export default function App() {
     setSureStats({ attempts: 0, correct: 0 });
     setFoolerInfo({ label: null, stamp: null, image: null });
     roundStartRef.current = performance.now();
-    void prefetchLiveChat();
     void refreshCommunityPool();
-  }, [clearTimers, ensurePreloadedQueue, prefetchLiveChat, refreshCommunityPool, persistDeviceHistory]);
+  }, [clearTimers, ensurePreloadedQueue, refreshCommunityPool, persistDeviceHistory]);
 
   const handleBrokenImage = useCallback(() => {
     advanceToNext(null, true);
