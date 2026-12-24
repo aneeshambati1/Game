@@ -3,6 +3,7 @@ import { RotateCcw, Share2, Upload, X } from 'lucide-react';
 import { STRINGS } from '../data/strings';
 import { MODE_LABELS, type BlindSpotInsight } from '../game/director';
 import { GAME_CONFIG } from '../game/rules';
+import type { GamePlayStyle } from '../game/adaptive';
 import type { RankInfo } from '../game/storage';
 import { shouldShowAiImpact, type AiImpactReport } from '../game/aiImpact';
 
@@ -16,6 +17,8 @@ interface CaseFileViewProps {
   foolerStamp: string | null;
   foolerImage: string | null;
   insight: BlindSpotInsight;
+  playStyle: GamePlayStyle | null;
+  onOpenPrivacy?: () => void;
   aiImpact: AiImpactReport;
   rankInfo: RankInfo;
   onRestart: () => void;
@@ -32,6 +35,8 @@ export function CaseFileView({
   foolerStamp,
   foolerImage,
   insight,
+  playStyle,
+  onOpenPrivacy,
   aiImpact,
   rankInfo,
   onRestart,
@@ -372,15 +377,20 @@ export function CaseFileView({
           </section>
         )}
 
-        {/* Cognitive Blind Spot summary (per-mode accuracy + speed + archetype) */}
+        {/* Game style derived only from observed game answers */}
         {insight.modesPlayed.length > 0 && (
           <div className="mt-4 border-b border-[#2A2D24] pb-4">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
-              <span className="font-semibold text-[#FFD400]">{insight.archetype}</span>
+              <span className="font-semibold text-[#FFD400]">GAME STYLE · {playStyle?.label ?? "Learning your style"}</span>
               {insight.calibrationNote && (
                 <span className="text-[10px] text-[#B8B2A3]">{insight.calibrationNote}</span>
               )}
             </div>
+            {playStyle && (
+              <p className="mb-2 font-mono text-xs leading-snug text-[#C7C1B2]">
+                {playStyle.sampleSize} game answers · {playStyle.accuracyPct}% correct.
+              </p>
+            )}
             {insight.weakestMode && insight.strongestMode && (
               <p className="font-mono text-xs leading-snug text-[#EDE6D6]">
                 Sharpest:{' '}
@@ -454,6 +464,9 @@ export function CaseFileView({
 
       {/* Primary thumb-reach actions */}
       <div className="mt-5 flex w-full max-w-[400px] flex-col gap-2.5">
+        {onOpenPrivacy && (
+          <button type="button" onClick={onOpenPrivacy} className="min-h-[44px] w-full border border-[#2A2D24] px-3 font-mono text-[10px] text-[#B8B2A3] hover:border-[#FFD400] hover:text-[#FFD400]">PRIVACY & DELETE LOCAL DATA</button>
+        )}
         <button
           type="button"
           data-start="true"
