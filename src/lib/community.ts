@@ -369,8 +369,10 @@ export async function createPublicSubmission(input: CreateSubmissionInput): Prom
   if (!isValidHttpsUrl(sourceUrl) || !isValidHttpsUrl(mediaUrl)) {
     throw new Error('Links must start with https://');
   }
-  if (input.kind === 'photo' && !input.compressedMedia && !mediaUrl) {
-    throw new Error('Attach a photo file or paste an https:// image URL.');
+  if ((input.kind === 'photo' || input.kind === 'wikipedia') && !input.compressedMedia && !mediaUrl) {
+    throw new Error(input.kind === 'wikipedia'
+      ? 'Add an article image file or paste an https:// image URL.'
+      : 'Attach a photo file or paste an https:// image URL.');
   }
   if ((input.kind === 'website' || input.kind === 'wikipedia') && !sourceUrl) {
     throw new Error('Please paste an https:// reference link.');
