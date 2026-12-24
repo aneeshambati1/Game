@@ -520,13 +520,8 @@ export default function App() {
   );
 
   const [currentRound, setCurrentRound] = useState<ArenaRound>(() => {
-    const targetDifficulty = getTargetDifficulty(
-      0,
-      0,
-      deviceHistoryRef.current.lifetimeAttempts,
-      deviceHistoryRef.current.lifetimeCorrect,
-    );
-    const first = pickAdaptiveUnseen(ALL_PHOTOS, usedPhotosRef.current, targetDifficulty).item;
+    const initialPool = balanceBinaryPhotoPool(buildPlayablePhotoPool(ALL_PHOTOS, loadReviewDecisions()), 1);
+    const first = pickScoredUnseen(initialPool, usedPhotosRef.current, 1, adaptiveRef.current, 1).item;
     return {
       mode: 'photo',
       roundNumber: 1,
@@ -1052,13 +1047,8 @@ export default function App() {
     usedRightLinesRef.current.clear();
     usedWrongLinesRef.current.clear();
 
-    const targetDifficulty = getTargetDifficulty(
-      0,
-      0,
-      deviceHistoryRef.current.lifetimeAttempts,
-      deviceHistoryRef.current.lifetimeCorrect,
-    );
-    const pick = pickAdaptiveUnseen(ALL_PHOTOS, usedPhotosRef.current, targetDifficulty);
+    const restartPool = balanceBinaryPhotoPool(buildPlayablePhotoPool(ALL_PHOTOS, loadReviewDecisions()), 1);
+    const pick = pickScoredUnseen(restartPool, usedPhotosRef.current, 1, adaptiveRef.current, 1);
     persistDeviceHistory();
     setPoolNotice(pick.wrapped ? STRINGS.poolWrappedNote('photos') : null);
     setSwapNotice(null);
