@@ -23,6 +23,8 @@ interface ImmersiveRoundFrameProps {
   revealUrlLabel: string | null;
   revealIsAI: boolean;
   guessEnabled?: boolean;
+  sureSelected: boolean;
+  onToggleSure: () => void;
   onGuess: (choice: GuessChoice) => void;
   onAdvance: () => void;
   children: ReactNode;
@@ -52,6 +54,8 @@ export function ImmersiveRoundFrame({
   revealUrlLabel,
   revealIsAI,
   guessEnabled = true,
+  sureSelected,
+  onToggleSure,
   onGuess,
   onAdvance,
   children,
@@ -144,13 +148,31 @@ export function ImmersiveRoundFrame({
         <button
           type="button"
           data-testid="immersive-human"
-          disabled={phase !== 'ready'}
+          disabled={phase !== 'ready' || !guessEnabled}
           onClick={() => onGuess('real')}
           className={btnClass}
         >
           HUMAN
         </button>
       </div>
+
+      {phase === 'ready' && (
+        <div className="flex shrink-0 justify-center border-b border-[#2A2D24] bg-[#0E0F0C] px-2 py-1.5">
+          <button
+            type="button"
+            data-testid="sure-toggle"
+            aria-pressed={sureSelected}
+            onClick={onToggleSure}
+            className={`min-h-[30px] min-w-[132px] border px-3 font-mono text-[10px] font-bold tracking-[0.08em] transition-colors ${
+              sureSelected
+                ? 'border-[#FFD400] bg-[#FFD400] text-[#0E0F0C]'
+                : 'border-[#8A8578] bg-[#171914] text-[#EDE6D6]'
+            }`}
+          >
+            {sureSelected ? '✓ I’M SURE · 2×' : 'I’M SURE'}
+          </button>
+        </div>
+      )}
 
       {/* Content viewport (scrollable, zero header/address/source chrome before answering) */}
       <div className="relative min-h-0 flex-1 overflow-hidden bg-[#faf9f6]">

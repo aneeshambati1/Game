@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { ArrowRight, Bell, Check, ExternalLink, Upload, User as UserIcon, Volume2, VolumeX, X } from 'lucide-react';
 import rawPhotoRoom from './data/photo-room.json';
@@ -10,10 +10,11 @@ import { CHAT_SAMPLES } from './data/chatSamples';
 import { DEEP_IMAGE_CHALLENGES } from './data/deepImageChallenges';
 import { FORGER_RIGHT_LINES, FORGER_WRONG_LINES } from './data/forgerLines';
 import { STRINGS } from './data/strings';
-import { BlindReviewView } from './components/BlindReviewView';
-import { CaseFileView } from './components/CaseFileView';
+import type { DrawerTab } from './components/CommunityDrawer';
+const BlindReviewView = lazy(() => import('./components/BlindReviewView').then((m) => ({ default: m.BlindReviewView })));
+const CaseFileView = lazy(() => import('./components/CaseFileView').then((m) => ({ default: m.CaseFileView })));
+const CommunityDrawer = lazy(() => import('./components/CommunityDrawer').then((m) => ({ default: m.CommunityDrawer })));
 import { ChatLabView } from './components/ChatLabView';
-import { CommunityDrawer, type DrawerTab } from './components/CommunityDrawer';
 import { CommunityRoundView } from './components/CommunityRoundView';
 import { EvidenceCard } from './components/EvidenceCard';
 import { ForgerFace, type FaceMood } from './components/ForgerFace';
@@ -46,6 +47,7 @@ import {
   type RoundMode,
 } from './game/director';
 import type { ReviewSourceItem } from './game/review';
+import { calculateAiImpact, type AiImpactAnswer, type AiImpactCategory } from './game/aiImpact';
 import {
   GAME_CONFIG,
   TIMING,
@@ -96,6 +98,16 @@ function createEmptyRunStats(): ModeRunStats {
     chat: { attempts: 0, correct: 0, totalMs: 0 },
     community: { attempts: 0, correct: 0, totalMs: 0 },
   };
+}
+
+function getImpactCategory(round: ArenaRound): AiImpactCategory {
+  if (round.mode === 'photo' || round.mode === 'showdown') return 'photo';
+  if (round.mode === 'voice') return 'voice';
+  if (round.mode === 'web') return 'website';
+  if (round.mode === 'wiki' || round.mode === 'chat') return 'article';
+  if (round.submission.kind === 'photo') return 'photo';
+  if (round.submission.kind === 'website') return 'website';
+  return 'article';
 }
 
 /** Subtle desk-lamp tint shift at streaks 3, 5, 10, 20. */
@@ -156,6 +168,8 @@ export default function App() {
     image: string | null;
   }>({ label: null, stamp: null, image: null });
   const [runStats, setRunStats] = useState<ModeRunStats>(() => createEmptyRunStats());
+  const [aiImpactAnswers, setAiImpactAnswers] = useState<AiImpactAnswer[]>([]);
+  const [sureSelected, setSureSelected] = useState(false);
   const [sureStats, setSureStats] = useState<{ attempts: number; correct: number }>({
     attempts: 0,
     correct: 0,
@@ -605,6 +619,8 @@ export default function App() {
     ],
   );
 
+  const impactCategory = getImpactCategory(currentRound);
+
   const commitRoundResult = useCallback(
     (
       wasAI: boolean,
@@ -621,6 +637,18 @@ export default function App() {
       clearTimers();
 
       const elapsedMs = performance.now() - roundStartRef.current;
+      const finalIsSure = !timedOut && (isSure || sureSelected);
+      setAiImpactAnswers((prev) => [
+        ...prev,
+        {
+          category: impactCategory,
+          wasAI,
+          correct: !timedOut && correct,
+          isSure: finalIsSure,
+          timedOut,
+        },
+      ]);
+      setSureSelected(false);
       if (!timedOut) {
         deskAudio.unlock();
         deskAudio.playShutter();
@@ -632,8 +660,8 @@ export default function App() {
         }
       }
 
-      const pointsDelta = correct ? (isSure ? 2 : 1) : 0;
-      const livesDelta = correct ? 0 : isSure ? 2 : 1;
+      const pointsDelta = correct ? (finalIsSure ? 2 : 1) : 0;
+      const livesDelta = correct ? 0 : finalIsSure ? 2 : 1;
       const nextScore = score + pointsDelta;
       const nextLives = Math.max(0, lives - livesDelta);
       const nextStreak = correct ? streak + 1 : 0;
@@ -648,13 +676,13 @@ export default function App() {
         correct,
         elapsedMs,
         roundNumber,
-        isSure,
+        finalIsSure,
       );
       psychRef.current = updatedProfile;
       savePsychProfile(updatedProfile);
       persistDeviceHistory({ attemptsDelta: 1, correctDelta: correct ? 1 : 0 });
 
-      if (isSure) {
+      if (finalIsSure) {
         setSureStats((prev) => ({
           attempts: prev.attempts + 1,
           correct: prev.correct + (correct ? 1 : 0),
@@ -696,7 +724,7 @@ export default function App() {
         correct,
         wasAI,
         timedOut,
-        isSure,
+        isSure: finalIsSure,
         pointsDelta,
         livesDelta,
         revealFact,
@@ -758,6 +786,8 @@ export default function App() {
       advanceToNext,
       drawerOpen,
       persistDeviceHistory,
+      sureSelected,
+      impactCategory,
     ],
   );
 
@@ -1038,6 +1068,8 @@ export default function App() {
     setShowNote(true);
     setForgerNote(STRINGS.openingNote);
     setRunStats(createEmptyRunStats());
+    setAiImpactAnswers([]);
+    setSureSelected(false);
     setSureStats({ attempts: 0, correct: 0 });
     setFoolerInfo({ label: null, stamp: null, image: null });
     roundStartRef.current = performance.now();
@@ -1098,6 +1130,7 @@ export default function App() {
   }, [drawerOpen, phase, currentRound.mode, contentVisible, handleBinaryGuess, handleChatGuess, handleShowdownPick, advanceToNext, handleRestart]);
 
   const insight = useMemo(() => buildBlindSpotInsight(runStats, sureStats), [runStats, sureStats]);
+  const aiImpact = useMemo(() => calculateAiImpact(aiImpactAnswers), [aiImpactAnswers]);
   const rankInfo = useMemo(
     () => getRankInfo(lifetimeStats.attempts, lifetimeStats.correct),
     [lifetimeStats.attempts, lifetimeStats.correct],
@@ -1130,6 +1163,7 @@ export default function App() {
 
   if (import.meta.env.DEV && reviewOpen) {
     return (
+      <Suspense fallback={<div className="min-h-dvh bg-[#0E0F0C] p-6 font-mono text-xs text-[#B8B2A3]">Loading blind review…</div>}>
       <BlindReviewView
         onExit={() => {
           setReviewOpen(false);
@@ -1138,10 +1172,12 @@ export default function App() {
           window.history.replaceState({}, '', url.pathname + url.search);
         }}
       />
+      </Suspense>
     );
   }
 
   const drawerNode = (
+    <Suspense fallback={null}>
     <CommunityDrawer
       open={drawerOpen}
       initialTab={drawerTab}
@@ -1155,12 +1191,14 @@ export default function App() {
       onBrowserNotifToggle={handleBrowserNotifToggle}
       onSubmitted={() => refreshCommunityPool(true)}
     />
+    </Suspense>
   );
 
   if (phase === 'gameover') {
     const completedRound = lives > 0 && itemsSeen >= GAME_CONFIG.roundLength;
     return (
       <>
+        <Suspense fallback={<main className="flex min-h-dvh items-center justify-center bg-[#0E0F0C] font-mono text-xs text-[#B8B2A3]">Preparing your case file…</main>}>
         <CaseFileView
           score={score}
           best={best}
@@ -1171,10 +1209,12 @@ export default function App() {
           foolerStamp={foolerInfo.stamp}
           foolerImage={foolerInfo.image}
           insight={insight}
+          aiImpact={aiImpact}
           rankInfo={rankInfo}
           onRestart={handleRestart}
           onOpenCommunity={() => openCommunity('submit')}
         />
+        </Suspense>
         {drawerNode}
       </>
     );
@@ -1215,6 +1255,8 @@ export default function App() {
               : null
           }
           revealIsAI={a.isAI}
+          sureSelected={sureSelected}
+          onToggleSure={() => setSureSelected((selected) => !selected)}
           onGuess={(choice) => handleBinaryGuess(choice, false)}
           onAdvance={() => advanceToNext()}
         >
@@ -1296,6 +1338,8 @@ export default function App() {
             s.liveUrl ? 'Open live website' : s.sourceUrl ? 'Open repository / site' : null
           }
           revealIsAI={s.isAI}
+          sureSelected={sureSelected}
+          onToggleSure={() => setSureSelected((selected) => !selected)}
           guessEnabled={contentVisible}
           onGuess={(choice) => handleBinaryGuess(choice, false)}
           onAdvance={() => advanceToNext()}
@@ -1593,6 +1637,21 @@ export default function App() {
 
       {/* Bottom thumb zone */}
       <footer className="mx-auto w-full max-w-[460px] shrink-0 pt-1 pb-[max(0.2rem,env(safe-area-inset-bottom))]">
+        {phase === 'ready' && (
+          <button
+            type="button"
+            data-testid="sure-toggle"
+            aria-pressed={sureSelected}
+            onClick={() => setSureSelected((selected) => !selected)}
+            className={`mx-auto mb-2 flex min-h-[34px] w-full max-w-[176px] items-center justify-center border px-3 font-mono text-[10px] font-bold tracking-[0.08em] transition-colors ${
+              sureSelected
+                ? 'border-[#FFD400] bg-[#FFD400] text-[#0E0F0C]'
+                : 'border-[#8A8578] bg-[#171914] text-[#EDE6D6] hover:border-[#FFD400]'
+            }`}
+          >
+            {sureSelected ? '✓ I’M SURE · 2×' : 'I’M SURE'}
+          </button>
+        )}
         {phase === 'stamped' ? (
           <button
             type="button"
