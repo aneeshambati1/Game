@@ -178,7 +178,6 @@ export default function App() {
   const lastTickSecRef = useRef<number | null>(null);
 
   // Background prefetched live chat sample (optional Gemini API route)
-  const chatPrefetchInFlightRef = useRef(false);
   const chatQueueRef = useRef<
     Array<{
       id: string;
@@ -353,46 +352,8 @@ export default function App() {
 
 
   const prefetchLiveChat = useCallback(async () => {
-    // Curated local samples remain available when the Gemini endpoint is not configured.
-    if (chatQueueRef.current.length >= 2 || chatPrefetchInFlightRef.current) return;
-    chatPrefetchInFlightRef.current = true;
-    try {
-      const response = await fetch('/api/challenge/chat', { method: 'POST' });
-      if (!response.ok) return;
-      const data = (await response.json()) as {
-        id?: string;
-        prompt?: string;
-        messages?: Array<{ sender?: string; text?: string; delayLabel?: string }>;
-        tell?: string | null;
-        difficulty?: number;
-        person1Sender?: 'A' | 'B';
-        aiSender?: 'A' | 'B';
-      };
-      if (typeof data.prompt !== 'string' || !Array.isArray(data.messages) || data.messages.length < 2) return;
-      const messages = data.messages.slice(0, 4).map((message) => ({
-        sender: message.sender === 'A' ? 'A' as const : 'B' as const,
-        text: String(message.text ?? '').slice(0, 180),
-        delayLabel: String(message.delayLabel ?? '1.2s').slice(0, 16),
-      }));
-      if (messages.some((message) => !message.text)) return;
-      chatQueueRef.current.push({
-        id: String(data.id ?? ('gemini-' + Date.now())),
-        prompt: data.prompt.slice(0, 180),
-        messages,
-        isAI: true,
-        aiSender: data.aiSender === 'A' ? 'A' : 'B',
-        person1Sender: data.person1Sender === 'B' ? 'B' : 'A',
-        sourceUrl: undefined,
-        sourceRecord: undefined,
-        tell: typeof data.tell === 'string' ? data.tell.slice(0, 240) : null,
-        difficulty: data.difficulty === 1 || data.difficulty === 3 ? data.difficulty : 2,
-        origin: 'gemini-live',
-      });
-    } catch {
-      // An offline session, missing key, or provider outage never blocks local gameplay.
-    } finally {
-      chatPrefetchInFlightRef.current = false;
-    }
+    // Only role-verified OASST1 pairs are used for this mode. The old generator
+    // wrote both sides with one model and could not prove that one speaker was human.
   }, []);
 
   const preloadRoundAssets = useCallback((round: ArenaRound) => {
