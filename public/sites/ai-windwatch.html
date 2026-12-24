@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Atmosphere Streamline Preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #070b10; color: #dbe7f3; font-family: ui-monospace, Menlo, monospace; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    .hud-top { position: fixed; top: 14px; right: 14px; font-size: 11px; color: #8da2b5; background: rgba(7,11,16,0.72); padding: 6px 10px; border: 1px solid #1d2a38; }
+    .hud-bottom { position: fixed; left: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 32px); }
+    .brand { font-size: 20px; font-weight: 700; letter-spacing: 0.04em; color: #f1f6fb; display: flex; align-items: center; gap: 10px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; }
+    button { font: inherit; font-size: 11px; color: #cfe0ee; background: rgba(15,24,34,0.88); border: 1px solid #2b4056; padding: 6px 10px; cursor: pointer; }
+    button.active { background: #1e425e; border-color: #63b3ed; color: #ffffff; }
+    .readout { font-size: 11px; color: #9cb2c5; }
+  </style>
+</head>
+<body>
+  <canvas id="globe"></canvas>
+  <div class="hud-top">GFS Stream · 500 hPa · Drag to rotate</div>
+  <div class="hud-bottom">
+    <div class="brand">atmos</div>
+    <div class="controls">
+      <button type="button" class="active" data-mode="wind">Wind</button>
+      <button type="button" data-mode="temp">Thermal</button>
+      <button type="button" data-mode="pressure">Isobars</button>
+      <button type="button" id="spinBtn">Pause Spin</button>
+    </div>
+    <div class="readout" id="readout">Sector: 41.2°N 122.6°W · Jet stream 74 km/h</div>
+  </div>
+  <script>
+    const canvas = document.getElementById('globe');
+    const ctx = canvas.getContext('2d');
+    const readout = document.getElementById('readout');
+    let mode = 'wind', spinning = true, rot = 0.4, drag = false, lastX = 0;
+
+    function resize() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const particles = Array.from({ length: 180 }, (_, i) => ({
+      lat: ((i * 37) % 140) - 70,
+      lon: (i * 53) % 360,
+      speed: 0.4 + ((i * 19) % 10) * 0.08,
+    }));
+
+    canvas.addEventListener('pointerdown', (e) => { drag = true; lastX = e.clientX; });
+    window.addEventListener('pointerup', () => { drag = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      rot += (e.clientX - lastX) * 0.008;
+      lastX = e.clientX;
+      const lonDeg = (((rot * 57.3) % 360) + 360) % 360;
+      readout.textContent = `Sector: ${(24 + Math.sin(rot)*18).toFixed(1)}°N ${lonDeg.toFixed(1)}°W · Jet ${(62 + Math.abs(Math.cos(rot)*28)).toFixed(0)} km/h`;
+    });
+
+    document.querySelectorAll('button[data-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('button[data-mode]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        mode = btn.dataset.mode;
+      });
+    });
+    document.getElementById('spinBtn').addEventListener('click', (e) => {
+      spinning = !spinning;
+      e.target.textContent = spinning ? 'Pause Spin' : 'Resume Spin';
+    });
+
+    function frame() {
+      const w = window.innerWidth, h = window.innerHeight;
+      ctx.fillStyle = 'rgba(7, 11, 16, 0.24)';
+      ctx.fillRect(0, 0, w, h);
+
+      const r = Math.min(w, h) * 0.36;
+      const cx = w * 0.5, cy = h * 0.46;
+
+      if (spinning && !drag) rot += 0.0028;
+
+      const grad = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
+      grad.addColorStop(0, mode === 'temp' ? '#3d1c1a' : mode === 'pressure' ? '#1c2b22' : '#10273e');
+      grad.addColorStop(1, '#060c14');
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = '#25425d';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(120, 175, 220, 0.14)';
+      ctx.lineWidth = 1;
+      for (let g = -2; g <= 2; g++) {
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + g * r * 0.26, r * Math.cos(g * 0.38), r * 0.08, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      for (const p of particles) {
+        p.lon = (p.lon + p.speed) % 360;
+        const phi = ((p.lon / 180) * Math.PI) + rot;
+        const theta = (p.lat / 180) * Math.PI;
+        const x3 = Math.cos(theta) * Math.sin(phi);
+        const z3 = Math.cos(theta) * Math.cos(phi);
+        if (z3 < 0) continue;
+        const y3 = Math.sin(theta);
+        const px = cx + x3 * r;
+        const py = cy - y3 * r;
+        ctx.fillStyle = mode === 'temp' ? '#fb923c' : mode === 'pressure' ? '#6ee7b7' : '#38bdf8';
+        ctx.fillRect(px, py, 2.5, 2.5);
+      }
+      requestAnimationFrame(frame);
+    }
+    frame();
+  </script>
+</body>
+</html>

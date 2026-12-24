@@ -1,0 +1,319 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account preferences and profile metadata isolated by owner UID.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Private account email address (owner-read only)."
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional avatar image URL."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Optional short profile bio."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Optional city or country label."
+        },
+        "browserNotificationsEnabled": {
+          "type": "boolean",
+          "description": "Whether the user opted into browser Notification API alerts."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "displayName",
+        "email",
+        "photoUrl",
+        "browserNotificationsEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Compact public community challenge (photo, website, Wikipedia, or text reference) with live atomic counters and zero PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Creator Firebase Auth UID."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Public display name of the creator."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["photo", "website", "wikipedia", "text"],
+          "description": "Type of community challenge."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "description": "Short headline shown on the evidence card."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Description, Wikipedia excerpt, or text reference body."
+        },
+        "sourceUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional verified https:// URL for website or Wikipedia reference."
+        },
+        "hasMedia": {
+          "type": "boolean",
+          "description": "True when a compressed image thumbnail exists in submissionMedia/{submissionId}."
+        },
+        "mediaUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional direct https:// image URL when no file was uploaded."
+        },
+        "isAI": {
+          "type": "boolean",
+          "description": "Ground truth label: true if AI/invented, false if real/human."
+        },
+        "tell": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 220,
+          "description": "Optional explanation revealed after players guess."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["public", "hidden"],
+          "description": "Visibility state controlled by the owner."
+        },
+        "totalGuesses": {
+          "type": "integer",
+          "description": "Total distinct player guesses recorded."
+        },
+        "correctGuesses": {
+          "type": "integer",
+          "description": "Total correct player guesses recorded."
+        },
+        "wrongGuesses": {
+          "type": "integer",
+          "description": "Total wrong player guesses recorded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "authorName",
+        "kind",
+        "title",
+        "content",
+        "sourceUrl",
+        "hasMedia",
+        "mediaUrl",
+        "isAI",
+        "tell",
+        "status",
+        "totalGuesses",
+        "correctGuesses",
+        "wrongGuesses",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubmissionMedia": {
+      "title": "SubmissionMedia",
+      "description": "Separate immutable thumbnail blob document so frequent counter updates on Submission stay compact.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 24,
+          "maxLength": 180000,
+          "description": "Client-compressed WebP or JPEG base64 data URL (<= 180 KB)."
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/webp", "image/jpeg"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "submissionId", "dataUrl", "mimeType", "createdAt"]
+    },
+    "SubmissionGuess": {
+      "title": "SubmissionGuess",
+      "description": "One-per-user immutable guess ledger document preventing duplicate counter spam.",
+      "type": "object",
+      "properties": {
+        "guesserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guessedAI": {
+          "type": "boolean"
+        },
+        "wasCorrect": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["guesserId", "submissionId", "guessedAI", "wasCorrect", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Owner-only notification created atomically when another verified player guesses on their public submission.",
+      "type": "object",
+      "properties": {
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submissionTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "submissionKind": {
+          "type": "string",
+          "enum": ["photo", "website", "wikipedia", "text"]
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "wasCorrect": {
+          "type": "boolean"
+        },
+        "totalGuesses": {
+          "type": "integer"
+        },
+        "correctGuesses": {
+          "type": "integer"
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recipientId",
+        "submissionId",
+        "submissionTitle",
+        "submissionKind",
+        "actorUid",
+        "wasCorrect",
+        "totalGuesses",
+        "correctGuesses",
+        "read",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private profile containing email and browser notification preference."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Publicly visible community challenges and atomic guess counters."
+    },
+    "/submissionMedia/{submissionId}": {
+      "schema": { "$ref": "#/entities/SubmissionMedia" },
+      "description": "Separate read-once compressed image data URLs linked to Submission docs."
+    },
+    "/submissions/{submissionId}/guesses/{guessId}": {
+      "schema": { "$ref": "#/entities/SubmissionGuess" },
+      "description": "Deduplicated guess record keyed by guesser UID."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Owner-scoped alert log updated atomically on player guesses."
+    }
+  }
+}

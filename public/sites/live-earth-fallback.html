@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Global Wind Map Mirror</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #07090d; color: #e2e8f0; font-family: monospace; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .corner { position: fixed; left: 14px; bottom: 14px; font-size: 13px; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="corner">earth ≡ Global wind & surface projection (cached mirror)</div>
+  <script>
+    const c = document.getElementById('c'), ctx = c.getContext('2d');
+    function fit() { c.width = window.innerWidth; c.height = window.innerHeight; }
+    window.addEventListener('resize', fit); fit();
+    let t = 0;
+    function draw() {
+      t += 0.015;
+      ctx.fillStyle = 'rgba(7,9,13,0.22)';
+      ctx.fillRect(0, 0, c.width, c.height);
+      const r = Math.min(c.width, c.height) * 0.36, cx = c.width / 2, cy = c.height / 2;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#0c1c2c'; ctx.fill();
+      ctx.strokeStyle = '#38bdf8'; ctx.stroke();
+      for (let i = 0; i < 90; i++) {
+        const a = (i * 0.7) + t, d = ((i * 29) % 85) / 100 * r;
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a * 0.8) * d * 0.7, 2, 2);
+      }
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>

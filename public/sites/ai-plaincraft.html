@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Guidelines for Unadorned Web Pages</title>
+  <style>
+    html { background: #f3f1ec; color: #191917; font-family: system-ui, -apple-system, sans-serif; line-height: 1.5; }
+    body { max-width: 680px; margin: 0 auto; padding: 36px 20px 64px; }
+    header { border-bottom: 3px solid #191917; padding-bottom: 18px; margin-bottom: 28px; }
+    .eyebrow { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; margin: 0 0 6px; }
+    h1 { font-size: clamp(34px, 7vw, 56px); line-height: 0.96; margin: 0 0 14px; letter-spacing: -0.03em; }
+    .lead { font-size: 20px; margin: 0; color: #363530; }
+    h2 { font-size: 22px; margin: 32px 0 8px; border-left: 4px solid #191917; padding-left: 10px; }
+    p { margin: 0 0 14px; font-size: 16px; color: #262522; }
+    ol { padding-left: 20px; margin: 16px 0 28px; }
+    li { margin-bottom: 10px; font-size: 16px; }
+    button.toggle {
+      margin-top: 12px;
+      padding: 8px 14px;
+      background: #191917;
+      color: #f3f1ec;
+      border: 0;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    body.invert { background: #191917; color: #f3f1ec; }
+    body.invert header { border-color: #f3f1ec; }
+    body.invert .lead, body.invert p { color: #d5d2c8; }
+    body.invert h2 { border-color: #f3f1ec; }
+    body.invert button.toggle { background: #f3f1ec; color: #191917; }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="eyebrow">Notes on</p>
+    <h1>Direct Web Documents</h1>
+    <p class="lead">Plain hierarchy that still renders cleanly twenty years after upload.</p>
+    <button type="button" class="toggle" id="contrastBtn">Invert surface contrast</button>
+  </header>
+
+  <ol>
+    <li><strong>Content stays readable before CSS arrives.</strong> Headings, lists, and anchors carry the meaning first.</li>
+    <li><strong>One readable column beats nested sidebars.</strong> Narrow screens should never pinch a paragraph below forty characters.</li>
+    <li><strong>Contrast is structural, not decorative.</strong> Dark ink on matte paper never asks the reader to squint.</li>
+    <li><strong>Links declare their destination honestly.</strong> No mystery icons replacing three plain English words.</li>
+    <li><strong>Zero cookie banners on a four-kilobyte document.</strong> Do not ask for storage permissions you never use.</li>
+  </ol>
+
+  <h2>Why small pages age slowly</h2>
+  <p>Web frameworks turn over every few winters, yet semantic headings, standard form buttons, and well-proportioned margins still load instantaneously over any cellular link.</p>
+  <p>When a page weighs less than a single photograph, visitors spend their attention reading instead of watching spinners fade out.</p>
+
+  <script>
+    document.getElementById('contrastBtn').addEventListener('click', () => {
+      document.body.classList.toggle('invert');
+    });
+  </script>
+</body>
+</html>

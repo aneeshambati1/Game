@@ -1,0 +1,6 @@
+{
+  "name": "BEAT THE FORGER",
+  "description": "A mobile-first forensic guessing game. One evidence item at a time: real or AI?",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

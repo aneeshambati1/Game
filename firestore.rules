@@ -1,0 +1,288 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Hardened Global Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidHttpsOrEmpty(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https://[^\\s]+$'));
+    }
+
+    // ---- Validation Blueprints (no existing()/diff() inside!) ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['displayName', 'email', 'photoUrl', 'browserNotificationsEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['displayName', 'email', 'photoUrl', 'bio', 'location', 'browserNotificationsEnabled', 'createdAt', 'updatedAt'])
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.email == request.auth.token.email
+        && isValidHttpsOrEmpty(data.photoUrl, 300)
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 160))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 60))
+        && data.browserNotificationsEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidId(userId);
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'ownerId', 'authorName', 'kind', 'title', 'content', 'sourceUrl',
+          'hasMedia', 'mediaUrl', 'isAI', 'tell', 'status',
+          'totalGuesses', 'correctGuesses', 'wrongGuesses', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'authorName', 'kind', 'title', 'content', 'sourceUrl',
+          'hasMedia', 'mediaUrl', 'isAI', 'tell', 'status',
+          'totalGuesses', 'correctGuesses', 'wrongGuesses', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.kind in ['photo', 'website', 'wikipedia', 'text']
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 80
+        && data.content is string && data.content.size() <= 500
+        && isValidHttpsOrEmpty(data.sourceUrl, 300)
+        && data.hasMedia is bool
+        && isValidHttpsOrEmpty(data.mediaUrl, 300)
+        && data.isAI is bool
+        && data.tell is string && data.tell.size() <= 220
+        && data.status in ['public', 'hidden']
+        && data.totalGuesses is int && data.totalGuesses >= 0
+        && data.correctGuesses is int && data.correctGuesses >= 0
+        && data.wrongGuesses is int && data.wrongGuesses >= 0
+        && data.totalGuesses == data.correctGuesses + data.wrongGuesses
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmissionMedia(data, submissionId) {
+      return data.keys().hasAll(['ownerId', 'submissionId', 'dataUrl', 'mimeType', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'submissionId', 'dataUrl', 'mimeType', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.submissionId == submissionId
+        && data.mimeType in ['image/webp', 'image/jpeg']
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 24
+        && data.dataUrl.size() <= 180000
+        && (data.dataUrl.matches('^data:image/webp;base64,[A-Za-z0-9+/=]+$')
+            || data.dataUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSubmissionGuess(data, submissionId, guessId) {
+      return data.keys().hasAll(['guesserId', 'submissionId', 'guessedAI', 'wasCorrect', 'createdAt'])
+        && data.keys().hasOnly(['guesserId', 'submissionId', 'guessedAI', 'wasCorrect', 'createdAt'])
+        && data.guesserId == request.auth.uid
+        && guessId == request.auth.uid
+        && data.submissionId == submissionId
+        && data.guessedAI is bool
+        && data.wasCorrect is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'recipientId', 'submissionId', 'submissionTitle', 'submissionKind',
+          'actorUid', 'wasCorrect', 'totalGuesses', 'correctGuesses', 'read', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'recipientId', 'submissionId', 'submissionTitle', 'submissionKind',
+          'actorUid', 'wasCorrect', 'totalGuesses', 'correctGuesses', 'read', 'createdAt'
+        ])
+        && isValidId(data.recipientId)
+        && isValidId(data.submissionId)
+        && data.submissionTitle is string && data.submissionTitle.size() >= 1 && data.submissionTitle.size() <= 80
+        && data.submissionKind in ['photo', 'website', 'wikipedia', 'text']
+        && isValidId(data.actorUid)
+        && data.wasCorrect is bool
+        && data.totalGuesses is int && data.totalGuesses >= 1
+        && data.correctGuesses is int && data.correctGuesses >= 0
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    // ---- 1. Private User Profiles (PII isolated) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidUserProfile(incoming(), userId)
+        && isOwner(userId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == existing().email
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'location', 'photoUrl', 'browserNotificationsEnabled', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---- 2. Public Community Submissions ----
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId)
+        && (existing().status == 'public' || (isSignedIn() && existing().ownerId == request.auth.uid));
+      allow list: if existing().status == 'public'
+        || (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'public'
+        && incoming().totalGuesses == 0
+        && incoming().correctGuesses == 0
+        && incoming().wrongGuesses == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().authorName == existing().authorName
+        && incoming().kind == existing().kind
+        && incoming().hasMedia == existing().hasMedia
+        && incoming().mediaUrl == existing().mediaUrl
+        && incoming().isAI == existing().isAI
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action A: Owner edits metadata or toggles public/hidden visibility
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().totalGuesses == existing().totalGuesses
+            && incoming().correctGuesses == existing().correctGuesses
+            && incoming().wrongGuesses == existing().wrongGuesses
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'sourceUrl', 'tell', 'status', 'updatedAt'])
+          )
+          ||
+          // Action B: Verified non-owner atomically records one unique guess
+          (
+            existing().status == 'public'
+            && existing().ownerId != request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['totalGuesses', 'correctGuesses', 'wrongGuesses', 'updatedAt'])
+            && incoming().totalGuesses == existing().totalGuesses + 1
+            && (
+              (incoming().correctGuesses == existing().correctGuesses + 1 && incoming().wrongGuesses == existing().wrongGuesses)
+              ||
+              (incoming().correctGuesses == existing().correctGuesses && incoming().wrongGuesses == existing().wrongGuesses + 1)
+            )
+            && !exists(/databases/$(database)/documents/submissions/$(submissionId)/guesses/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/submissions/$(submissionId)/guesses/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(submissionId)
+        && existing().ownerId == request.auth.uid;
+
+      // ---- 2b. Deduplicated Guess Ledger (one vote per verified UID per submission) ----
+      match /guesses/{guessId} {
+        allow get: if isValidId(submissionId) && isValidId(guessId) && isOwner(guessId);
+        allow list: if isSignedIn() && existing().guesserId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(submissionId)
+          && isValidId(guessId)
+          && isValidSubmissionGuess(incoming(), submissionId, guessId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/submissions/$(submissionId))
+          && get(/databases/$(database)/documents/submissions/$(submissionId)).data.status == 'public'
+          && get(/databases/$(database)/documents/submissions/$(submissionId)).data.ownerId != request.auth.uid
+          && getAfter(/databases/$(database)/documents/submissions/$(submissionId)).data.totalGuesses
+             == get(/databases/$(database)/documents/submissions/$(submissionId)).data.totalGuesses + 1;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- 3. Separate Read-Once Compressed Media Thumbnails ----
+    match /submissionMedia/{submissionId} {
+      allow get: if isValidId(submissionId)
+        && (
+          (isSignedIn() && existing().ownerId == request.auth.uid)
+          || get(/databases/$(database)/documents/submissions/$(submissionId)).data.status == 'public'
+        );
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(submissionId)
+        && isValidSubmissionMedia(incoming(), submissionId)
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/submissions/$(submissionId))
+        && getAfter(/databases/$(database)/documents/submissions/$(submissionId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerified()
+        && isValidId(submissionId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- 4. Owner-Scoped In-App Notifications ----
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId)
+        && isSignedIn()
+        && existing().recipientId == request.auth.uid;
+      allow list: if isSignedIn()
+        && existing().recipientId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().recipientId != request.auth.uid
+        && incoming().read == false
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/submissions/$(incoming().submissionId))
+        && incoming().recipientId == get(/databases/$(database)/documents/submissions/$(incoming().submissionId)).data.ownerId
+        && get(/databases/$(database)/documents/submissions/$(incoming().submissionId)).data.status == 'public'
+        && getAfter(/databases/$(database)/documents/submissions/$(incoming().submissionId)).data.totalGuesses
+           == get(/databases/$(database)/documents/submissions/$(incoming().submissionId)).data.totalGuesses + 1
+        && incoming().totalGuesses == getAfter(/databases/$(database)/documents/submissions/$(incoming().submissionId)).data.totalGuesses
+        && incoming().correctGuesses == getAfter(/databases/$(database)/documents/submissions/$(incoming().submissionId)).data.correctGuesses;
+      allow update: if isVerified()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && existing().recipientId == request.auth.uid
+        && incoming().recipientId == existing().recipientId
+        && incoming().submissionId == existing().submissionId
+        && incoming().submissionTitle == existing().submissionTitle
+        && incoming().submissionKind == existing().submissionKind
+        && incoming().actorUid == existing().actorUid
+        && incoming().wasCorrect == existing().wasCorrect
+        && incoming().totalGuesses == existing().totalGuesses
+        && incoming().correctGuesses == existing().correctGuesses
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isVerified()
+        && isValidId(notificationId)
+        && existing().recipientId == request.auth.uid;
+    }
+  }
+}

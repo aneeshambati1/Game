@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+@theme {
+  --color-desk: #0e0f0c;
+  --color-desk-raised: #171914;
+  --color-desk-border: #2a2d24;
+  --color-print: #ede6d6;
+  --color-print-ink: #1a1b17;
+  --color-placeholder: #7a7c76;
+  --color-placeholder-deep: #62645e;
+  --color-evidence: #ffd400;
+  --color-uv: #7cffcb;
+  --color-stamp-red: #ff3b30;
+
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    height: 100%;
+    background-color: #0e0f0c;
+    color: #ede6d6;
+    font-family: var(--font-mono);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button:focus-visible {
+    outline: 2px solid #ffd400;
+    outline-offset: 2px;
+  }
+}
+
+/* Subtle CSS-only forensic desk paper grain (zero external image files) */
+.desk-grain {
+  background-color: #0e0f0c;
+  background-image:
+    radial-gradient(rgba(237, 230, 214, 0.045) 0.5px, transparent 0.5px),
+    radial-gradient(rgba(237, 230, 214, 0.03) 0.5px, #0e0f0c 0.5px),
+    radial-gradient(ellipse 90% 60% at 50% 28%, rgba(237, 230, 214, 0.055) 0%, rgba(14, 15, 12, 0) 70%);
+  background-size: 6px 6px, 10px 10px, 100% 100%;
+  background-position: 0 0, 3px 5px, 0 0;
+}
+
+/* UV scan sweep during the 0-450ms suspense window */
+@keyframes uv-sweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+.animate-uv-sweep {
+  animation: uv-sweep 450ms linear forwards;
+}
+
+/* Smooth stamp reveal without snapping rotated parent frames */
+@keyframes stamp-slam {
+  0% {
+    transform: scale(1.55) rotate(-11deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(0.96) rotate(-6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(-7deg);
+    opacity: 1;
+  }
+}
+
+.animate-stamp-slam {
+  animation: stamp-slam 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Small desk shake synced with stamp impact — apply on non-rotated wrapper only */
+@keyframes desk-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  22% {
+    transform: translate3d(-3px, 1.5px, 0);
+  }
+  48% {
+    transform: translate3d(3px, -1.5px, 0);
+  }
+  74% {
+    transform: translate3d(-1.5px, 0.5px, 0);
+  }
+}
+
+.animate-desk-shake {
+  animation: desk-shake 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Right-answer auto-advance progress bar (1600ms) */
+@keyframes advance-bar {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-advance-bar {
+  transform-origin: left center;
+  animation: advance-bar 1600ms linear forwards;
+}
+
+/* Forger note entry at 500ms */
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-note-in {
+  animation: note-in 170ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Live notification toast entry */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-in 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle periodic blink for the reactive Forger SVG face (transform-only) */
+@keyframes face-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  95%, 97% {
+    transform: scaleY(0.12);
+  }
+}
+
+.animate-face-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: face-blink 4200ms ease-in-out infinite;
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  .animate-uv-sweep,
+  .animate-stamp-slam,
+  .animate-desk-shake,
+  .animate-note-in,
+  .animate-toast-in,
+  .animate-face-blink {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation: none !important;
+  }
+
+  .evidence-tilt-reset {
+    transform: rotate(0deg) !important;
+  }
+}

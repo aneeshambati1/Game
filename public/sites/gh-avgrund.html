@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+
+	<head>
+		<meta charset="utf-8">
+
+		<title>Avgrund - A modal UI concept</title>
+
+		<meta name="description" content="A modal concept which aims to give a sense of depth between the page and modal layers">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+
+		
+
+		
+		
+
+		<script>
+			function openDialog() {
+				Avgrund.show( "#default-popup" );
+			}
+			function closeDialog() {
+				Avgrund.hide();
+			}
+		</script>
+
+	<style>
+/* css/avgrund.css */
+
+body {
+	display: flex;
+}
+
+.avgrund-active body {
+	transform: scale( 0.9 );
+}
+
+.avgrund-cover {
+	position: fixed;
+	width: 100%;
+	height: 100%;
+	top: 0;
+	left: 0;
+	z-index: 1;
+	visibility: hidden;
+	opacity: 0;
+	background: rgba( 0, 0, 0, 0.5 );
+}
+	.avgrund-active .avgrund-cover {
+		visibility: visible;
+		opacity: 1;
+	}
+
+.avgrund-contents {
+	position: relative;
+	padding: 20px;
+	max-width: 400px;
+	margin: auto;
+}
+	.avgrund-active .avgrund-contents {
+		-webkit-filter: blur(2px);
+		   -moz-filter: blur(2px);
+		    -ms-filter: blur(2px);
+		        filter: blur(2px);
+	}
+	.no-blur.avgrund-active .avgrund-contents {
+		-webkit-filter: none;
+		   -moz-filter: none;
+		    -ms-filter: none;
+		        filter: none;
+	}
+
+.avgrund-popup {
+	position: fixed;
+	width: min(400px, calc(100vw - 32px));
+	left: 50%;
+	top: 50%;
+	visibility: hidden;
+	opacity: 0;
+	z-index: 2;
+	padding: 24px;
+
+	background: white;
+	box-shadow: 0px 0px 60px rgba( 0, 0, 0, 0.3 );
+	border-radius: 3px;
+	box-sizing: border-box;
+
+	transform: translate(-50%, -50%) scale( 0.8 );
+}
+	.avgrund-active .avgrund-popup-animate {
+		visibility: visible;
+		opacity: 1;
+
+		transform: translate(-50%, -50%) scale( 1.05 );
+	}
+	.avgrund-popup.stack {
+		transform: translate(-50%, -50%) scale( 1.35 );
+	}
+	.avgrund-active .avgrund-popup.stack {
+		transform: translate(-50%, -50%) scale( 1.05 );
+	}
+
+
+.avgrund-ready body,
+.avgrund-ready .avgrund-contents,
+.avgrund-ready .avgrund-popup,
+.avgrund-ready .avgrund-cover {
+	transform-origin: 50% 50%;
+	transition: 0.3s all cubic-bezier(0.250, 0.460, 0.450, 0.940);
+}
+.avgrund-ready .avgrund-popup.no-transition {
+	transition: none;
+}
+
+
+/* css/demo.css */
+/*!
+ * Styles intended only for this demo page. If you want to
+ * try and use Avgrund in your project, don't include these.
+ */
+
+* {
+	margin: 0;
+	padding: 0;
+}
+
+html,
+body {
+	height: 100%;
+	overflow: hidden;
+}
+
+html {
+	background-color: #222;
+	background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGklEQVQIW2NkYGD4D8SMQAwGcAY2AbBKDBUAVuYCBQPd34sAAAAASUVORK5CYII=);
+	background-repeat: repeat;
+}
+
+h1,
+h2 {
+	font-size: 24px;
+}
+
+p {
+	margin: 20px 0 20px 0;
+	font-size: 18px;
+	line-height: 1.4;
+}
+
+a {
+	color: #2faeff;
+	text-decoration: none;
+
+	-webkit-transition: 0.15s color ease;
+	   -moz-transition: 0.15s color ease;
+	    -ms-transition: 0.15s color ease;
+	     -o-transition: 0.15s color ease;
+	        transition: 0.15s color ease;
+}
+	a:hover {
+		color: #68c4ff;
+	}
+
+small {
+	display: block;
+	margin-top: 25px;
+	padding-top: 25px;
+	color: #333;
+	font-size: 16px;
+	line-height: 1.4;
+	border-top: 1px solid #ddd;
+
+	-webkit-text-size-adjust: none;
+}
+
+button {
+	border: 0px;
+	padding: 10px 14px;
+	margin: 5px 0px;
+	border-radius: 2px;
+
+	cursor: pointer;
+	color: #fff;
+	background: #2faeff;
+	font-size: 18px;
+
+	outline: none;
+
+	-webkit-transition: 0.15s background ease;
+	   -moz-transition: 0.15s background ease;
+	    -ms-transition: 0.15s background ease;
+	     -o-transition: 0.15s background ease;
+	        transition: 0.15s background ease;
+}
+	button:hover {
+		background: #68c4ff;
+	}
+	button:active {
+		background: #18a5ff;
+	}
+	button+button {
+		margin-left: 5px;
+	}
+
+.sharing {
+	margin-top: 50px;
+}
+
+body {
+	background: #fff;
+
+	font-family: 'Lato', Helvetica, sans-serif;
+	font-size: 16px;
+	color: #222;
+}</style>
+</head>
+
+	<body>
+
+		<aside id="default-popup" class="avgrund-popup">
+			<h2>That's all, folks</h2>
+			<p>
+				You can hit ESC or click outside to close the modal. Give it a go to see the reverse transition.
+			</p>
+			<p>
+				Try clicking outside or pressing Escape to reverse the depth blur transition.
+			</p>
+			<button type="button" onclick="closeDialog();">Close</button>
+		</aside>
+
+		<article class="avgrund-contents">
+			<h1>Avgrund</h1>
+			<p>
+				A modal concept which aims to give a sense of depth between the page and modal layers. Click the button below to give it a try.
+			</p>
+			<button type="button" onclick="openDialog();">Open modal</button>
+			<p>
+				Uses CSS transforms to scale components and CSS filters to blur the page. Built for the fun of
+				it, not intended for any practical use.
+			</p>
+			<p>
+				<em>Avgrund</em> is Swedish for abyss.
+			</p>
+
+			
+		</article>
+
+		<div class="avgrund-cover"></div>
+
+		
+
+		
+
+		
+
+	<script>
+/* js/avgrund.js */
+var Avgrund = (function(){
+
+	var container = document.documentElement,
+		popup = document.querySelector( '.avgrund-popup-animate' ),
+		cover = document.querySelector( '.avgrund-cover' ),
+		currentState = null;
+
+	container.classList.add( 'avgrund-ready' );
+
+	// Deactivate on ESC
+	function onDocumentKeyUp( event ) {
+
+		if( event.keyCode === 27 ) {
+			deactivate();
+		}
+
+	}
+
+	// Deactivate on click outside
+	function onDocumentClick( event ) {
+
+		if( event.target === cover ) {
+			deactivate();
+		}
+
+	}
+
+	function activate( state ) {
+
+		document.addEventListener( 'keyup', onDocumentKeyUp, false );
+		document.addEventListener( 'click', onDocumentClick, false );
+		document.addEventListener( 'touchstart', onDocumentClick, false );
+
+		popup.classList.remove( currentState );
+		popup.classList.add( 'no-transition' );
+		if(state)
+			popup.classList.add( state );
+
+		setTimeout( function() {
+			popup.classList.remove( 'no-transition' );
+			container.classList.add( 'avgrund-active' );
+		}, 0 );
+
+		currentState = state;
+
+	}
+
+	function deactivate() {
+
+		document.removeEventListener( 'keyup', onDocumentKeyUp, false );
+		document.removeEventListener( 'click', onDocumentClick, false );
+		document.removeEventListener( 'touchstart', onDocumentClick, false );
+
+		container.classList.remove( 'avgrund-active' );
+		popup.classList.remove( 'avgrund-popup-animate' );
+
+	}
+
+	function disableBlur() {
+
+		document.documentElement.classList.add( 'no-blur' );
+
+	}
+
+	function show( selector ) {
+
+		popup = document.querySelector( selector );
+		popup.classList.add( 'avgrund-popup-animate' );
+		activate();
+		return this;
+
+	}
+
+	function hide() {
+
+		deactivate();
+
+	}
+
+	return {
+
+		activate: activate,
+		deactivate: deactivate,
+		disableBlur: disableBlur,
+		show: show,
+		hide: hide
+
+	}
+
+})();
+</script>
+</body>
+</html>

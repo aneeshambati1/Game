@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Clean Page Rhythm in 4 Steps</title>
+  <style id="dynamicStyle">
+    body { margin: 8px; background: #ffffff; color: #000000; }
+    button { margin: 12px 6px 12px 0; padding: 6px 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Page Rhythm in 4 Steps</h1>
+    <p>Start with unstyled browser defaults, then apply one layout rule at a time below to watch how raw text becomes comfortable to read.</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>The raw document</h2>
+      <p>Every webpage starts like this: full-width lines stretching straight into the window edges, cramped headings, and default serif fonts pushed flush against the left border.</p>
+      <p>Try stepping through the four adjustments below in sequence:</p>
+      <div>
+        <button type="button" data-step="1">1. Center column</button>
+        <button type="button" data-step="2">2. Open line height</button>
+        <button type="button" data-step="3">3. Warm paper contrast</button>
+        <button type="button" data-step="4">4. Calm accent links</button>
+        <button type="button" data-step="0">Reset</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Why order matters</h2>
+      <p>Most sites reach for heavy color palettes before fixing basic column measure and vertical rhythm. Once line width stays around sixty characters and body ink softens just off pure black, even plain markup feels intentional.</p>
+      <p>Good defaults hold up across phones, tablets, and desktop monitors without media-query gymnastics.</p>
+    </section>
+  </main>
+
+  <script>
+    const styleEl = document.getElementById('dynamicStyle');
+    const rules = [
+      'body { margin: 8px; background: #ffffff; color: #000000; } button { margin: 12px 6px 12px 0; padding: 6px 12px; cursor: pointer; }',
+      'body { margin: 28px auto; max-width: 580px; padding: 0 18px; background: #ffffff; color: #111; } button { margin: 8px 6px 8px 0; padding: 8px 12px; cursor: pointer; }',
+      'body { margin: 36px auto; max-width: 580px; padding: 0 20px; font-family: system-ui, sans-serif; line-height: 1.6; color: #222; } h1, h2 { line-height: 1.2; margin-top: 1.4em; } button { margin: 8px 6px 8px 0; padding: 8px 12px; cursor: pointer; }',
+      'body { margin: 36px auto; max-width: 580px; padding: 0 20px 60px; font-family: Georgia, serif; line-height: 1.65; background: #fcfaf5; color: #2b2925; } h1, h2 { font-family: system-ui, sans-serif; color: #141310; } button { margin: 8px 6px 8px 0; padding: 8px 12px; border: 1px solid #bfb8a8; background: #fff; cursor: pointer; }',
+      'body { margin: 40px auto; max-width: 580px; padding: 0 20px 60px; font-family: Georgia, serif; line-height: 1.65; background: #fcfaf5; color: #2b2925; } h1, h2 { font-family: system-ui, sans-serif; color: #141310; } header { border-left: 4px solid #c2410c; padding-left: 14px; } button { margin: 8px 6px 8px 0; padding: 8px 13px; border: 1px solid #c2410c; background: #fff; color: #c2410c; font-weight: 600; cursor: pointer; border-radius: 3px; }'
+    ];
+    document.querySelectorAll('button[data-step]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = Number(btn.dataset.step);
+        styleEl.textContent = rules[s] || rules[0];
+      });
+    });
+  </script>
+</body>
+</html>
