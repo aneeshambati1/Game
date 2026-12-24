@@ -21,7 +21,7 @@ export interface PhotoRound {
   mode: 'photo';
   roundNumber: number;
   item: ReviewSourceItem;
-  timeLimitSec: 15;
+  timeLimitSec: number;
 }
 
 export interface VoiceRound {
@@ -45,21 +45,21 @@ export interface WebRound {
   mode: 'web';
   roundNumber: number;
   site: OfflineWebSiteEntry;
-  timeLimitSec: 10;
+  timeLimitSec: number;
 }
 
 export interface WikiRound {
   mode: 'wiki';
   roundNumber: number;
   article: WikiArticleEntry;
-  timeLimitSec: 40;
+  timeLimitSec: number;
 }
 
 export interface ChatRound {
   mode: 'chat';
   roundNumber: number;
   chat: ChatSample & { origin?: 'gemini-live' | 'curated' };
-  timeLimitSec: 20;
+  timeLimitSec: number;
 }
 
 export interface CommunityRoundItem {
