@@ -139,7 +139,7 @@ export async function generateFakeWikiSummary(): Promise<WikiSummary> {
 }
 
 export async function generateAIChatTranscript(): Promise<ChatChallenge> {
-  const client = requireAI();
+  const client = await requireAI();
   const prompts = [
     'what is the weirdest thing in your fridge right now?',
     'quick: explain why your phone charger is always missing',
