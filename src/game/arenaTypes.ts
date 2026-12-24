@@ -45,7 +45,7 @@ export interface WebRound {
   mode: 'web';
   roundNumber: number;
   site: OfflineWebSiteEntry;
-  timeLimitSec: 60;
+  timeLimitSec: 10;
 }
 
 export interface WikiRound {
