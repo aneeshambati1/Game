@@ -23,43 +23,43 @@ export function ChatLabView({ round, phase, outcome, autoAdvancing = false, onAd
         phase === 'stamped' ? 'cursor-pointer animate-desk-shake' : ''
       }`}
     >
-      {/* Header bar */}
-      <div className="flex items-center justify-between border-b border-[#2A2D24] bg-[#0E0F0C] px-3.5 py-2 font-mono text-[10px] tracking-[0.08em] text-[#A49E90]">
-        <span className="flex items-center gap-1.5 font-semibold text-[#EDE6D6]">
-          <MessageSquare className="h-3.5 w-3.5 text-[#FFD400]" aria-hidden="true" />
-          <span>WHO IS PERSON B?</span>
-        </span>
-        <span>REPLY TIMES SHOWN</span>
+      <div className="border-b border-[#2A2D24] bg-[#0E0F0C] px-3.5 py-3 text-center">
+        <div className="flex items-center justify-center gap-2 font-display text-base font-extrabold tracking-[0.08em] text-[#FFD400]">
+          <MessageSquare className="h-4 w-4" aria-hidden="true" />
+          WHICH PERSON IS AI?
+        </div>
+        <p className="mt-1 font-mono text-[10px] tracking-wide text-[#A49E90]">
+          ONE IS HUMAN. ONE IS AI. TRUST YOUR READ.
+        </p>
       </div>
 
-      {/* Chat transcript */}
-      <div className="flex flex-col gap-2.5 p-3.5 sm:p-4">
+      <div className="flex flex-col gap-3 p-3.5 sm:p-4">
+        <div className="flex items-center justify-between border-b border-[#2A2D24] pb-2 font-mono text-[9px] tracking-[0.12em] text-[#8A8578]">
+          <span>PRIVATE CONVERSATION</span>
+          <span>ROLE LABELS HIDDEN</span>
+        </div>
         {chat.messages.map((msg, idx) => {
-          const isB = msg.sender === 'B';
+          const personNumber = msg.sender === chat.person1Sender ? 1 : 2;
+          const fromLeft = idx % 2 === 0;
           return (
             <div
               key={idx}
-              className={`flex flex-col ${isB ? 'items-start' : 'items-end'}`}
+              className={`flex flex-col ${fromLeft ? 'items-start' : 'items-end'}`}
             >
-              <div className="mb-0.5 flex items-center gap-1.5 font-mono text-[9px] tracking-[0.08em] text-[#8A8578]">
-                <span>{isB ? 'PERSON B' : 'PERSON A'}</span>
-                <span className="tabular-nums">+{msg.delayLabel}</span>
+              <div className="mb-1 flex items-center gap-1.5 font-mono text-[9px] tracking-[0.08em] text-[#9B9588]">
+                <span>PERSON {personNumber}</span>
               </div>
-              <div
-                className={`max-w-[88%] px-3 py-2 font-mono text-xs leading-snug ${
-                  isB
-                    ? 'border border-[#FFD400]/55 bg-[#1E2119] text-[#EDE6D6]'
-                    : 'bg-[#2A2D24] text-[#D7D1C2]'
-                }`}
-              >
+              <div className="max-w-[91%] border border-[#5A574D] bg-[#20231D] px-3 py-2.5 font-mono text-[12px] leading-[1.55] text-[#EDE6D6]">
                 {msg.text}
               </div>
             </div>
           );
         })}
+        <p className="pt-1 text-center font-mono text-[9px] tracking-wide text-[#777366]">
+          No typing-speed clues. Judge the words and context.
+        </p>
       </div>
 
-      {/* Neutral scan sweep */}
       {phase === 'scanning' && (
         <div
           aria-hidden="true"
@@ -72,7 +72,6 @@ export function ChatLabView({ round, phase, outcome, autoAdvancing = false, onAd
         </div>
       )}
 
-      {/* Stamp reveal */}
       {phase === 'stamped' && outcome && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#0E0F0C]/55">
           <div
@@ -84,7 +83,7 @@ export function ChatLabView({ round, phase, outcome, autoAdvancing = false, onAd
             className="animate-stamp-slam flex flex-col items-center border-[4px] bg-[#0E0F0C] px-5 py-2 shadow-[0_12px_28px_rgba(0,0,0,0.7)]"
           >
             <span className="font-display text-3xl font-extrabold leading-none tracking-[0.06em]">
-              {chat.isAI ? 'BOT REPLY' : 'HUMAN'}
+              {chat.aiSender === chat.person1Sender ? 'PERSON 1 = AI' : 'PERSON 2 = AI'}
             </span>
             <span className="mt-1 flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.15em] text-[#EDE6D6]">
               {outcome.correct ? (
