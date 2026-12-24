@@ -38,7 +38,7 @@ export interface ShowdownRound {
   /** Two photos: exactly one is AI (the target to tap) and one is real. */
   left: ReviewSourceItem;
   right: ReviewSourceItem;
-  timeLimitSec: 15;
+  timeLimitSec: number;
 }
 
 export interface WebRound {
