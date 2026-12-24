@@ -1,31 +1,27 @@
-# BEAT THE FORGER â€” Deployment
+# BEAT THE FORGER â€” Production deployment
 
-## Vercel
+## Vercel project
 
-The production project is linked to aneeshambati1/Game with main as its production branch.
-
+- Project: beat-the-forger-live
+- Repository: aneeshambati1/Game
+- Production branch: main
 - Framework: Vite
 - Install: bun install --frozen-lockfile
 - Build: bun run build
 - Output: dist
 - Node.js: 24.x
 
-The build creates src/data/runtime-media.json from files actually present in public/. The source catalogues remain intact; only playable entries with local assets are activated. This avoids broken rounds while missing source files are recovered.
+The production build generates src/data/runtime-media.json from the local media files. All source-catalogue entries remain in the repository; rounds only select media files that actually exist in the checkout. The active photo and voice pools are checked for equal real/AI counts.
 
-## Optional live Gemini challenges
+## Optional Gemini features
 
-Set GEMINI_API_KEY in Vercel Project Settings â†’ Environment Variables for Preview and Production. Without it, /api/challenge/chat and AI /api/challenge/wiki respond with a clear 503; the game continues using its bundled, curated rounds. Never expose this key in a VITE_ variable or client-side source.
+Configure GEMINI_API_KEY in Vercel Project Settings for Preview and Production to enable live AI wiki/chat rounds. Without it, live Gemini endpoints return HTTP 503 and the game can use its bundled local rounds. Keep the key server-side; never use a VITE_ prefix.
 
-## Firebase
+## Firebase community features
 
-The client config is in firebase-applet-config.json. Before enabling community sign-in on a new production hostname:
+firebase.json targets the named Firestore database and firestore.rules. Before enabling production community sign-in, add the production hostname to Firebase Authentication's authorised domains and verify Google sign-in is enabled.
 
-1. Add the production hostname to Firebase Authentication â†’ Settings â†’ Authorized domains.
-2. Confirm Google sign-in is enabled for the configured Firebase project.
-3. Deploy Firestore rules for the named database with firebase deploy --only firestore:rules.
+Deploy rules from an authenticated Firebase CLI session with:
+firebase deploy --only firestore:rules
 
-The deploy command requires an authenticated Firebase CLI session with permission to update the configured project. This repository does not contain service-account credentials.
-
-## Known product limitation
-
-Community submission documents currently include their isA¶»§q«^
+Community submissions currently store answer fields in public-readable documents. Firestore rules cannot redact individual document fields. Until the game moves answer data into a protected server-side store and validates guesses through a trusted backend, community answers and community score aggregates should not be treated as secret or tamper-resistant.
